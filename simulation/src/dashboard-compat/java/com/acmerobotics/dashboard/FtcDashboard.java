@@ -101,7 +101,10 @@ public class FtcDashboard implements OpModeManagerNotifier.Notifications {
 
     public boolean isEnabled() { return core.enabled; }
 
-    public void sendTelemetryPacket(TelemetryPacket telemetryPacket) { core.sendTelemetryPacket(telemetryPacket); }
+    public void sendTelemetryPacket(TelemetryPacket telemetryPacket) {
+        org.bc4hstem.lab.mechanisms.LabTelemetry.addTo(telemetryPacket::put);   // "sim ..." readings for the Graph view
+        core.sendTelemetryPacket(telemetryPacket);
+    }
 
     public void clearTelemetry() { core.clearTelemetry(); }
 

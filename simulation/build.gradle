@@ -168,6 +168,8 @@ tasks.named('run') {
     ['lab.dashboards', 'lab.dashboards.log'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
     // Optional: -Plab.autoInit="OpMode name" picks that OpMode and presses INIT (CI smoke tests use this).
     if (findProperty('lab.autoInit')) systemProperty 'lab.autoInit', findProperty('lab.autoInit')
+    // Optional, with lab.autoInit: -Plab.autoStart=2 presses START 2 seconds after INIT.
+    if (findProperty('lab.autoStart')) systemProperty 'lab.autoStart', findProperty('lab.autoStart')
 }
 
 // ---- Robot profiles ----------------------------------------------------------------------------

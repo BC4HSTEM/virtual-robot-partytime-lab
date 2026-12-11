@@ -195,6 +195,15 @@ final class RobotDiagram {
                 g.setTextAlign(TextAlignment.LEFT);
                 g.setTextBaseline(VPos.TOP);
             }
+            case "flywheel" -> {
+                g.setStroke(Color.web("#ff8a3d"));
+                g.strokeOval(x - 11, y - 11, 22, 22);
+                g.strokeOval(x - 4, y - 4, 8, 8);
+                for (int k = 0; k < 3; k++) {
+                    double a = k * 2 * Math.PI / 3;
+                    g.strokeLine(x + 4 * Math.cos(a), y + 4 * Math.sin(a), x + 11 * Math.cos(a), y + 11 * Math.sin(a));
+                }
+            }
             case "servo" -> {
                 g.setFill(Color.web("#3ddc97"));
                 g.fillRoundRect(x - 10, y - 8, 20, 16, 4, 4);
@@ -222,6 +231,15 @@ final class RobotDiagram {
                     yield String.format("motor · %.0f RPM · %s ticks/rev", info.simMaxRpm(), trim(info.ticksPerRev()));
                 } catch (RuntimeException e) {
                     yield "motor · pick a motor model";
+                }
+            }
+            case "flywheel" -> {
+                try {
+                    MotorInfo info = MotorInfo.of(m.motorType);
+                    RobotProfile.Flywheel f = m.flywheel == null ? new RobotProfile.Flywheel() : m.flywheel;
+                    yield String.format("flywheel · %.0f RPM · %s mm", info.simMaxRpm(), trim(f.wheelDiameterMm));
+                } catch (RuntimeException e) {
+                    yield "flywheel · pick a motor model";
                 }
             }
             case "servo" -> "servo · holds a position 0..1";

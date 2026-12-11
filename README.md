@@ -17,5 +17,6 @@ From a terminal: `./gradlew :Simulation:run`
 > 🚧 Under construction. Setup, SourceTree, branching and Workbench guides are coming.
 
 - [Robot profiles: describe your robot to the simulator](docs/robot-profiles.md)
+- [Mechanisms: the flywheel model and what it teaches](docs/mechanisms.md)
 - [Dashboards: FTC Dashboard and Panels in the simulator](docs/dashboards.md)
 - [The PARTY engineering design process](docs/PARTY.md)

@@ -29,7 +29,7 @@ public final class ProfileLoader {
     public static final List<String> WHEELS = List.of("frontLeft", "frontRight", "backLeft", "backRight");
     public static final Set<String> DRIVETRAINS = Set.of("mecanum");
     public static final Set<String> LOCALIZERS = Set.of("pinpoint", "none");
-    public static final Set<String> MECHANISMS = Set.of("motor", "servo", "crservo");
+    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo");
 
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -100,6 +100,7 @@ public final class ProfileLoader {
         if (p.id == null || !ID.matcher(p.id).matches()) problems.add("id: use lowercase letters, numbers and dashes, e.g. \"green\"");
         if (p.name == null || p.name.isBlank()) problems.add("name: give the robot a display name, e.g. \"Green Bot\"");
         if (p.color != null && !COLOR.matcher(p.color).matches()) problems.add("color: use a 6-digit hex color like #3ddc97");
+        if (p.batteryVolts != null && !(p.batteryVolts >= 9 && p.batteryVolts <= 14.5)) problems.add("batteryVolts: between 9 and 14.5 (default 12.5)");
 
         if (p.drivetrain == null) {
             problems.add("drivetrain: missing");
@@ -137,7 +138,8 @@ public final class ProfileLoader {
                 else { at = at + " (\"" + m.name + "\")"; claim(m.name, at + ".name", names, problems); }
                 if (m.type == null) problems.add(at + ".type: missing (use " + MECHANISMS + ")");
                 else if (!oneOf(MECHANISMS, m.type)) problems.add(at + ".type: \"" + m.type + "\" is not supported (use " + MECHANISMS + ")");
-                if ("motor".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
+                if ("motor".equals(m.type) || "flywheel".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
+                if ("flywheel".equals(m.type)) checkFlywheel(at, m, problems);
                 if (m.maxDegreesPerSecond != null && m.maxDegreesPerSecond <= 0) problems.add(at + ".maxDegreesPerSecond: must be positive");
             }
         }
@@ -151,6 +153,27 @@ public final class ProfileLoader {
     private static void claim(String name, String where, Set<String> names, List<String> problems) {
         if (!names.add(name)) problems.add(where + ": hardware name \"" + name + "\" is used twice. Every device needs its own name");
     }
+
+    private static void checkFlywheel(String at, RobotProfile.Mechanism m, List<String> problems) {
+        if (m.motorType != null && knownMotor(m.motorType) && org.bc4hstem.lab.mechanisms.MotorPhysics.of(m.motorType) == null) {
+            problems.add(at + ".motorType: the lab has no spec sheet for " + m.motorType + " yet; flywheels can use "
+                    + FLYWHEEL_MOTORS);
+        }
+        RobotProfile.Flywheel f = m.flywheel;
+        if (f == null) return;   // defaults
+        if (!(f.gearRatio > 0 && f.gearRatio <= 20)) problems.add(at + ".flywheel.gearRatio: motor turns per wheel turn, between 0 and 20 (1 = direct drive)");
+        if (!(f.wheelDiameterMm >= 20 && f.wheelDiameterMm <= 300)) problems.add(at + ".flywheel.wheelDiameterMm: between 20 and 300 mm");
+        if (!(f.wheelMassG > 0 && f.wheelMassG <= 5000)) problems.add(at + ".flywheel.wheelMassG: between 0 and 5000 g");
+        if (!(f.ballMassG > 0 && f.ballMassG <= 1000)) problems.add(at + ".flywheel.ballMassG: between 0 and 1000 g");
+    }
+
+    private static boolean knownMotor(String name) {
+        try { MotorType.valueOf(name); return true; } catch (IllegalArgumentException e) { return false; }
+    }
+
+    /** Motor models a flywheel can use (the lab has their spec sheets). */
+    public static final List<String> FLYWHEEL_MOTORS = java.util.Arrays.stream(com.qualcomm.robotcore.hardware.configuration.MotorType.values())
+            .filter(t -> org.bc4hstem.lab.mechanisms.MotorPhysics.of(t) != null).map(Enum::name).toList();
 
     private static void checkMotorType(String where, String value, List<String> problems) {
         if (value == null) { problems.add(where + ": missing (e.g. \"Gobilda192\")"); return; }

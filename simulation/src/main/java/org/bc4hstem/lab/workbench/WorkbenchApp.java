@@ -92,6 +92,14 @@ public class WorkbenchApp extends Application {
     private final VBox mechanismRows = new VBox(6);
     private final List<MechanismRow> rows = new ArrayList<>();
     private final Label motorFacts = new Label();
+    private final TextField batteryField = new TextField();
+
+    private final Canvas plot = new Canvas(700, 240);
+    private final TextField plotTarget = new TextField();
+    private final Label plotFacts = new Label();
+    private FlywheelPlot.Run plotRun;
+    private int plotRow = -1;          // the flywheel row being edited, or -1 for the first flywheel
+    private double hoverX = -1;
 
     private final Canvas canvas = new Canvas(700, 560);
     private final ListView<String> problems = new ListView<>();
@@ -166,6 +174,9 @@ public class WorkbenchApp extends Application {
         g.add(heading("Robot"), 0, r++, 2, 1);
         g.addRow(r++, new Label("Name"), nameField);
         g.addRow(r++, new Label("Color"), colorPicker);
+        batteryField.setPromptText("volts, default 12.5");
+        batteryField.setTooltip(new Tooltip("Battery voltage for the simulator. Fresh ≈ 13 V, tired ≈ 12 V or less.\nLower voltage = lower top speed for every motor."));
+        g.addRow(r++, new Label("Battery (V)"), batteryField);
 
         g.add(heading("Drivetrain"), 0, r++, 2, 1);
         driveType.getItems().setAll("mecanum");
@@ -208,6 +219,7 @@ public class WorkbenchApp extends Application {
         wheelFields.values().forEach(f -> f.textProperty().addListener(edit));
         localizerType.valueProperty().addListener(edit);
         localizerName.textProperty().addListener(edit);
+        batteryField.textProperty().addListener(edit);
 
         ScrollPane scroll = new ScrollPane(g);
         scroll.setFitToWidth(true);
@@ -216,6 +228,38 @@ public class WorkbenchApp extends Application {
     }
 
     private Node diagramPane() {
+        javafx.scene.control.SplitPane split = new javafx.scene.control.SplitPane(diagramOnly(), plotPane());
+        split.setOrientation(javafx.geometry.Orientation.VERTICAL);
+        split.setDividerPositions(0.62);
+        return split;
+    }
+
+    private Node plotPane() {
+        Pane holder = new Pane(plot);
+        plot.widthProperty().bind(holder.widthProperty());
+        plot.heightProperty().bind(holder.heightProperty());
+        plot.widthProperty().addListener((o, a, b) -> drawPlot());
+        plot.heightProperty().addListener((o, a, b) -> drawPlot());
+        plot.setOnMouseMoved(e -> { hoverX = e.getX(); drawPlot(); });
+        plot.setOnMouseExited(e -> { hoverX = -1; drawPlot(); });
+        plotTarget.setPrefWidth(80);
+        plotTarget.setPromptText("ticks/s");
+        plotTarget.setTooltip(new Tooltip("Try any speed your code might ask for with setVelocity(). Not saved."));
+        plotTarget.textProperty().addListener((o, a, b) -> updatePlot());
+        plotFacts.setWrapText(true);
+        plotFacts.setStyle("-fx-text-fill: #374151; -fx-font-size: 12px;");
+        Label tryLabel = new Label("Try a target:");
+        HBox controls = new HBox(8, tryLabel, plotTarget, new Label("ticks/s"));
+        controls.setAlignment(Pos.CENTER_LEFT);
+        VBox box = new VBox(6, holder, controls, plotFacts);
+        VBox.setVgrow(holder, Priority.ALWAYS);
+        box.setPadding(new Insets(8, 12, 10, 12));
+        box.setStyle("-fx-background-color: white;");
+        box.setMinHeight(150);
+        return box;
+    }
+
+    private Node diagramOnly() {
         Pane pane = new Pane(canvas);
         pane.setStyle("-fx-background-color: " + toHex(RobotDiagram.BACKGROUND) + ";");
         canvas.widthProperty().bind(pane.widthProperty());
@@ -330,6 +374,7 @@ public class WorkbenchApp extends Application {
             wheelFields.forEach((k, f) -> f.setText(nz(p.drivetrain.motors == null ? null : p.drivetrain.motors.get(k))));
             localizerType.setValue(p.localizer.type);
             localizerName.setText(nz(p.localizer.name));
+            batteryField.setText(p.batteryVolts == null ? "" : String.valueOf(p.batteryVolts));
             rows.clear();
             mechanismRows.getChildren().clear();
             for (RobotProfile.Mechanism m : p.mechanisms) addRow(m);
@@ -402,6 +447,9 @@ public class WorkbenchApp extends Application {
         current.localizer.name = "pinpoint".equals(localizerType.getValue()) ? localizerName.getText().trim() : null;
         localizerName.setDisable(!"pinpoint".equals(localizerType.getValue()));
         current.mechanisms = new ArrayList<>(rows.stream().map(MechanismRow::read).toList());
+        String volts = batteryField.getText().trim();
+        try { current.batteryVolts = volts.isEmpty() ? null : Double.parseDouble(volts); }
+        catch (NumberFormatException e) { current.batteryVolts = -1.0; }   // reported by the checks
 
         motorFacts.setText(motorFactsText(current.drivetrain.motorType));
         List<String> found = ProfileLoader.validate(current);
@@ -410,6 +458,47 @@ public class WorkbenchApp extends Application {
         updateCodeNames();
         updateStatus();
         redraw();
+        updatePlot();
+    }
+
+    /** Re-runs the flywheel model for the flywheel being edited (or the first one) and redraws the plot. */
+    private void updatePlot() {
+        if (current == null) return;
+        RobotProfile.Mechanism fly = null;
+        if (plotRow >= 0 && plotRow < current.mechanisms.size() && "flywheel".equals(current.mechanisms.get(plotRow).type)) fly = current.mechanisms.get(plotRow);
+        if (fly == null) fly = current.mechanisms.stream().filter(m -> "flywheel".equals(m.type)).findFirst().orElse(null);
+        plotRun = null;
+        plotFacts.setText("");
+        if (fly != null) {
+            RobotProfile probe = new RobotProfile();
+            probe.id = "probe"; probe.name = "probe";
+            probe.drivetrain = current.drivetrain;
+            probe.localizer = current.localizer;
+            probe.batteryVolts = current.batteryVolts;
+            probe.mechanisms = List.of(fly);
+            List<String> issues = ProfileLoader.validate(probe).stream().filter(s -> s.startsWith("mechanisms") || s.startsWith("batteryVolts")).toList();
+            if (!issues.isEmpty()) {
+                plotFacts.setText("Fix the flywheel's settings to see its plot: " + issues.get(0));
+            } else {
+                com.qualcomm.robotcore.hardware.configuration.MotorType t = com.qualcomm.robotcore.hardware.configuration.MotorType.valueOf(fly.motorType);
+                if (plotTarget.getText().isBlank()) {
+                    plotTarget.setText(String.valueOf(Math.round(t.MAX_TICKS_PER_SECOND * 0.4 / 50) * 50));
+                    return;   // the text listener re-runs this
+                }
+                double target;
+                try { target = Double.parseDouble(plotTarget.getText().trim()); } catch (NumberFormatException e) { target = -1; }
+                if (target <= 0 || target > 100_000) plotFacts.setText("Type a target speed above 0, in ticks per second.");
+                else {
+                    plotRun = FlywheelPlot.simulate(fly, current.batteryVoltsOrDefault(), target);
+                    plotFacts.setText(plotRun.facts());
+                }
+            }
+        }
+        drawPlot();
+    }
+
+    private void drawPlot() {
+        FlywheelPlot.draw(plot, plotRun, hoverX);
     }
 
     private void updateCodeNames() {
@@ -474,12 +563,14 @@ public class WorkbenchApp extends Application {
         final TextField name = new TextField();
         final ComboBox<String> motor = new ComboBox<>();
         final TextField speed = new TextField();
+        final TextField gear = new TextField(), diameter = new TextField(), mass = new TextField(), ball = new TextField();
+        final GridPane flywheelBox = new GridPane();
         final RobotProfile.Mechanism original;
         final VBox box;
 
         MechanismRow(RobotProfile.Mechanism m) {
             original = m;
-            type.getItems().setAll("motor", "servo", "crservo");
+            type.getItems().setAll("motor", "flywheel", "servo", "crservo");
             type.setValue(m.type == null ? "motor" : m.type);
             name.setText(nz(m.name));
             name.setPromptText("hardware name");
@@ -489,11 +580,21 @@ public class WorkbenchApp extends Application {
             motor.setValue(m.motorType == null ? "Gobilda192" : m.motorType);
             speed.setText(m.maxDegreesPerSecond == null ? "" : String.valueOf(m.maxDegreesPerSecond));
             speed.setPromptText("°/s, default 360");
+            RobotProfile.Flywheel fw = m.flywheel == null ? new RobotProfile.Flywheel() : m.flywheel;
+            gear.setText(num(fw.gearRatio)); diameter.setText(num(fw.wheelDiameterMm));
+            mass.setText(num(fw.wheelMassG)); ball.setText(num(fw.ballMassG));
+            flywheelBox.setHgap(6); flywheelBox.setVgap(4);
+            flywheelBox.addRow(0, small("Gear ratio"), gear, small("Wheel Ø mm"), diameter);
+            flywheelBox.addRow(1, small("Spinning g"), mass, small("Ball g"), ball);
+            gear.setTooltip(new Tooltip("Motor turns per wheel turn. 1 = wheel on the motor shaft;\n0.5 = geared up, wheel spins twice as fast (less torque)."));
+            mass.setTooltip(new Tooltip("Everything that spins with the wheel: wheels, hubs, shaft, added weight.\nHeavier = slower spin-up but a smaller dip per shot."));
+            ball.setTooltip(new Tooltip("Mass of one game piece."));
+            for (TextField f : List.of(gear, diameter, mass, ball)) f.setPrefWidth(62);
             Button remove = new Button("✕");
             remove.setTooltip(new Tooltip("Remove this mechanism"));
             HBox top = new HBox(6, type, name, remove);
             HBox.setHgrow(name, Priority.ALWAYS);
-            box = new VBox(4, top, motor, speed);
+            box = new VBox(4, top, motor, flywheelBox, speed);
             box.setPadding(new Insets(6));
             box.setStyle("-fx-background-color: #f4f6fa; -fx-background-radius: 6;");
             ChangeListener<Object> edit = (o, a, b) -> { syncVisibility(); onEdit(); };
@@ -501,11 +602,12 @@ public class WorkbenchApp extends Application {
             name.textProperty().addListener(edit);
             motor.valueProperty().addListener(edit);
             speed.textProperty().addListener(edit);
+            for (TextField f : List.of(gear, diameter, mass, ball)) f.textProperty().addListener(edit);
             remove.setOnAction(e -> { rows.remove(this); mechanismRows.getChildren().remove(box); onEdit(); });
-            for (Node n : List.of(type, name, motor, speed)) {
+            for (Node n : List.of(type, name, motor, speed, gear, diameter, mass, ball)) {
                 n.focusedProperty().addListener((o, was, is) -> {
                     int i = rows.indexOf(this);
-                    if (is) highlight = "mech:" + i;
+                    if (is) { highlight = "mech:" + i; plotRow = i; updatePlot(); }
                     redraw();
                 });
             }
@@ -513,7 +615,9 @@ public class WorkbenchApp extends Application {
         }
 
         void syncVisibility() {
-            boolean isMotor = "motor".equals(type.getValue());
+            boolean isFly = "flywheel".equals(type.getValue());
+            boolean isMotor = "motor".equals(type.getValue()) || isFly;
+            flywheelBox.setVisible(isFly); flywheelBox.setManaged(isFly);
             boolean isCr = "crservo".equals(type.getValue());
             motor.setVisible(isMotor); motor.setManaged(isMotor);
             speed.setVisible(isCr); speed.setManaged(isCr);
@@ -524,13 +628,35 @@ public class WorkbenchApp extends Application {
             m.type = type.getValue();
             m.name = name.getText().trim();
             m.notes = original.notes;
-            if ("motor".equals(m.type)) m.motorType = motor.getValue();
+            if ("motor".equals(m.type) || "flywheel".equals(m.type)) m.motorType = motor.getValue();
+            if ("flywheel".equals(m.type)) {
+                m.flywheel = new RobotProfile.Flywheel();
+                m.flywheel.gearRatio = parse(gear);
+                m.flywheel.wheelDiameterMm = parse(diameter);
+                m.flywheel.wheelMassG = parse(mass);
+                m.flywheel.ballMassG = parse(ball);
+            }
             if ("crservo".equals(m.type) && !speed.getText().isBlank()) {
                 try { m.maxDegreesPerSecond = Double.parseDouble(speed.getText().trim()); }
                 catch (NumberFormatException e) { m.maxDegreesPerSecond = -1.0; }   // reported by the checks
             }
             return m;
         }
+    }
+
+    /** A number from a form field; -1 if it isn't one, so the checks report it. */
+    private static double parse(TextField f) {
+        try { return Double.parseDouble(f.getText().trim()); } catch (NumberFormatException e) { return -1; }
+    }
+
+    private static String num(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
+    }
+
+    private static Label small(String text) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+        return l;
     }
 
     // ---- helpers -------------------------------------------------------------------------------------
