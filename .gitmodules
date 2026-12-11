@@ -1,0 +1,3 @@
+[submodule "third_party/virtual_robot"]
+	path = third_party/virtual_robot
+	url = https://github.com/BC4HSTEM/virtual_robot.git
