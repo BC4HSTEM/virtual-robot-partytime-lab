@@ -41,13 +41,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Install virtual display and GTK
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0
-      - name: Launch simulator for up to 2 minutes
+      - name: Launch simulator; check FTC Dashboard and Panels answer
         run: |
           set +e
-          xvfb-run -a timeout 120 ./gradlew :Simulation:run --console=plain > sim.log 2>&1
+          xvfb-run -a timeout 150 ./gradlew :Simulation:run --console=plain > sim.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "Panels  " sim.log && break; sleep 1; done
+          curl -sf http://localhost:8080/dash/ -o dash.html; dash=$?
+          curl -sf http://localhost:8001/ -o panels.html; panels=$?
+          pkill -f org.bc4hstem.lab.LabLauncher; wait
           cat sim.log
           grep -q "Initializing virtual gamepad" sim.log || { echo "::error::Simulator window did not start"; exit 1; }
           grep -q "Partytime lab: hardware names" sim.log || { echo "::error::Partytime Profile Bot was not built"; exit 1; }
+          grep -q "FTC Dashboard  http" sim.log && [ $dash -eq 0 ] || { echo "::error::FTC Dashboard did not start"; exit 1; }
+          grep -q "Panels         http" sim.log && [ $panels -eq 0 ] || { echo "::error::Panels did not start"; exit 1; }
           if grep -q -E "^Exception|Caused by" sim.log; then echo "::error::Exception during startup"; exit 1; fi
       - name: Robot Workbench opens and draws
         run: |
