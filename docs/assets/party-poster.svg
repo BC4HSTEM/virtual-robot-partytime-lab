@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1820" viewBox="0 0 1000 1820" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Every design goes through the PARTY: Partytime ^s FTC #14169 Engineering Design Process</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a96ad"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ff8a3d"/>
+    </marker>
+  </defs>
+
+  <!-- palette: P orange (orange bot) · A green (green bot) · R yellow (future yellow bot) · T blue · Y pink -->
+  <rect width="1000" height="1820" rx="28" fill="#111a2e"/>
+
+  <!-- header -->
+  <text x="60" y="80" fill="#ff8a3d" font-size="22" font-weight="700" letter-spacing="5">FTC ENGINEERING DESIGN PROCESS</text>
+  <text x="60" y="150" fill="#ffffff" font-size="62" font-weight="800">Every design goes</text>
+  <text x="60" y="222" fill="#ffffff" font-size="62" font-weight="800">through the <tspan fill="#ffd23f">PARTY.</tspan></text>
+  <text x="60" y="268" fill="#c9d3e6" font-size="22">A five-step loop for every subsystem, every season.</text>
+
+  <!-- connectors between letter tiles -->
+  <g stroke="#8a96ad" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="120" y1="420" x2="120" y2="458"/>
+    <line x1="120" y1="580" x2="120" y2="618"/>
+    <line x1="120" y1="740" x2="120" y2="778"/>
+    <line x1="120" y1="900" x2="120" y2="938"/>
+  </g>
+
+  <!-- iterate loop: Y back to P -->
+  <path d="M880,1000 H925 V360 H884" fill="none" stroke="#ff8a3d" stroke-width="3" marker-end="url(#arrowOrange)"/>
+  <text x="950" y="680" fill="#ff8a3d" font-size="20" font-weight="700" letter-spacing="4" transform="rotate(90 950 680)" text-anchor="middle">ITERATE</text>
+
+  <!-- P -->
+  <rect x="60" y="300" width="120" height="120" rx="12" fill="#ff8a3d"/>
+  <text x="120" y="392" text-anchor="middle" fill="#111a2e" font-size="88" font-weight="800">P</text>
+  <rect x="200" y="300" width="680" height="120" rx="12" fill="#1b2740" stroke="#2a3958"/>
+  <text x="228" y="346" fill="#ffffff" font-size="26" font-weight="700">Pinpoint the Problem</text>
+  <text x="228" y="378" fill="#c9d3e6" font-size="17">Study the game and Competition Manual, then choose your strategy.</text>
+  <text x="228" y="402" fill="#c9d3e6" font-size="17">For each subsystem, write a problem statement and list requirements.</text>
+
+  <!-- A -->
+  <rect x="60" y="460" width="120" height="120" rx="12" fill="#3ddc97"/>
+  <text x="120" y="552" text-anchor="middle" fill="#111a2e" font-size="88" font-weight="800">A</text>
+  <rect x="200" y="460" width="680" height="120" rx="12" fill="#1b2740" stroke="#2a3958"/>
+  <text x="228" y="506" fill="#ffffff" font-size="26" font-weight="700">Analyze &amp; Brainstorm</text>
+  <text x="228" y="538" fill="#c9d3e6" font-size="17">Research past robots, sketch several ideas, and/or choose the optimal</text>
+  <text x="228" y="562" fill="#c9d3e6" font-size="17">designs by utilizing a weighted decision matrix or comparison table.</text>
+
+  <!-- R -->
+  <rect x="60" y="620" width="120" height="120" rx="12" fill="#ffd23f"/>
+  <text x="120" y="712" text-anchor="middle" fill="#111a2e" font-size="88" font-weight="800">R</text>
+  <rect x="200" y="620" width="680" height="120" rx="12" fill="#1b2740" stroke="#2a3958"/>
+  <text x="228" y="666" fill="#ffffff" font-size="26" font-weight="700">Rapid Prototype &amp; Build</text>
+  <text x="228" y="698" fill="#c9d3e6" font-size="17">Start rough with cardboard, kit parts or quick CAD. Each loop gets more</text>
+  <text x="228" y="722" fill="#c9d3e6" font-size="17">refined until the prototype becomes your competition build.</text>
+
+  <!-- T -->
+  <rect x="60" y="780" width="120" height="120" rx="12" fill="#4cc9f0"/>
+  <text x="120" y="872" text-anchor="middle" fill="#111a2e" font-size="88" font-weight="800">T</text>
+  <rect x="200" y="780" width="680" height="120" rx="12" fill="#1b2740" stroke="#2a3958"/>
+  <text x="228" y="826" fill="#ffffff" font-size="26" font-weight="700">Test &amp; Measure</text>
+  <text x="228" y="858" fill="#c9d3e6" font-size="17">Run repeatable trials and record success rate, cycle time and points of</text>
+  <text x="228" y="882" fill="#c9d3e6" font-size="17">failure. Utilize both bench tests and field tests to dial in your results.</text>
+
+  <!-- Y -->
+  <rect x="60" y="940" width="120" height="120" rx="12" fill="#f05bb5"/>
+  <text x="120" y="1032" text-anchor="middle" fill="#111a2e" font-size="88" font-weight="800">Y</text>
+  <rect x="200" y="940" width="680" height="120" rx="12" fill="#1b2740" stroke="#2a3958"/>
+  <text x="228" y="986" fill="#ffffff" font-size="26" font-weight="700">Ask why! Reflect &amp; Iterate</text>
+  <text x="228" y="1018" fill="#c9d3e6" font-size="17">Find root causes with the <tspan font-weight="700" fill="#ffffff">5 Whys</tspan>, then keep, refine or scrap. Document</text>
+  <text x="228" y="1042" fill="#c9d3e6" font-size="17">it and loop back to the start of the <tspan font-weight="700" fill="#ffffff">PARTY process.</tspan></text>
+
+  <!-- 5 Whys -->
+  <line x1="540" y1="1060" x2="540" y2="1100" stroke="#f05bb5" stroke-width="2"/>
+  <rect x="200" y="1100" width="680" height="520" rx="14" fill="#1b2740" stroke="#f05bb5" stroke-width="2"/>
+  <text x="228" y="1150" fill="#ffffff" font-size="26" font-weight="700">The 5 Whys</text>
+  <text x="228" y="1184" fill="#c9d3e6" font-size="17">Something broke? Keep asking “why?” until you find the real reason,</text>
+  <text x="228" y="1208" fill="#c9d3e6" font-size="17">not just the symptom. It usually takes about five tries.</text>
+
+  <rect x="228" y="1228" width="624" height="46" rx="8" fill="#111a2e"/>
+  <text x="246" y="1258" fill="#ffffff" font-size="17"><tspan fill="#f05bb5" font-weight="700">Problem:</tspan> Our intake keeps dropping Pollen during matches.</text>
+
+  <g font-size="17" fill="#c9d3e6">
+    <circle cx="246" cy="1308" r="14" fill="#f05bb5"/><text x="246" y="1314" text-anchor="middle" fill="#111a2e" font-size="15" font-weight="700">1</text>
+    <text x="272" y="1314"><tspan font-weight="700" fill="#ffffff">Why?</tspan> Pollen slips out when the robot turns fast.</text>
+    <circle cx="246" cy="1348" r="14" fill="#f05bb5"/><text x="246" y="1354" text-anchor="middle" fill="#111a2e" font-size="15" font-weight="700">2</text>
+    <text x="272" y="1354"><tspan font-weight="700" fill="#ffffff">Why?</tspan> The rollers don't grip the ball tightly enough.</text>
+    <circle cx="246" cy="1388" r="14" fill="#f05bb5"/><text x="246" y="1394" text-anchor="middle" fill="#111a2e" font-size="15" font-weight="700">3</text>
+    <text x="272" y="1394"><tspan font-weight="700" fill="#ffffff">Why?</tspan> The gap between the rollers is too wide.</text>
+    <circle cx="246" cy="1428" r="14" fill="#f05bb5"/><text x="246" y="1434" text-anchor="middle" fill="#111a2e" font-size="15" font-weight="700">4</text>
+    <text x="272" y="1434"><tspan font-weight="700" fill="#ffffff">Why?</tspan> We sized the gap for last season's game piece.</text>
+    <circle cx="246" cy="1468" r="14" fill="#f05bb5"/><text x="246" y="1474" text-anchor="middle" fill="#111a2e" font-size="15" font-weight="700">5</text>
+    <text x="272" y="1474"><tspan font-weight="700" fill="#ffffff">Why?</tspan> We never measured Pollen before we started CAD.</text>
+  </g>
+
+  <rect x="228" y="1498" width="624" height="72" rx="8" fill="#2a2140"/>
+  <text x="246" y="1528" fill="#ffffff" font-size="17"><tspan fill="#f05bb5" font-weight="700">Root cause → Fix:</tspan> Measure every game piece during the P step, then</text>
+  <text x="246" y="1554" fill="#ffffff" font-size="17">tighten the roller gap and retest.</text>
+  <text x="228" y="1600" fill="#c9d3e6" font-size="14"><tspan font-weight="700" fill="#ffffff">Tip:</tspan> Blame the design, not the person. Stop when you reach a cause your team can actually fix.</text>
+
+  <!-- footer -->
+  <text x="60" y="1690" fill="#e6ecf7" font-size="20">Run a full PARTY cycle for each subsystem and after every competition. Document</text>
+  <text x="60" y="1718" fill="#e6ecf7" font-size="20">every loop in your Engineering Portfolio.</text>
+  <text x="60" y="1776" fill="#8a96ad" font-size="16" font-weight="700" letter-spacing="4">PARTYTIME ^S · FTC #14169</text>
+</svg>
