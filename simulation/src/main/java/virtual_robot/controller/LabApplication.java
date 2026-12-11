@@ -30,6 +30,7 @@ public class LabApplication extends VirtualRobotApplication {
     public void start(Stage primaryStage) throws Exception {
         super.start(primaryStage);
         Dashboards.start(getControllerHandle());
+        scheduleSnapshot(primaryStage);
         try {
             ProfileLoader.loadSelected();   // check the profile before building a robot from it
         } catch (ProfileException e) {
@@ -70,6 +71,32 @@ public class LabApplication extends VirtualRobotApplication {
         } catch (ReflectiveOperationException | RuntimeException e) {
             System.out.println("Partytime lab: lab.autoInit failed: " + e);
         }
+    }
+
+    /**
+     * {@code -Plab.snapshot=/path/shot.png -Plab.snapshotAfter=8}: save a picture of the window after 8 seconds
+     * and close the simulator. For docs and checks.
+     */
+    private static void scheduleSnapshot(Stage stage) {
+        String file = System.getProperty("lab.snapshot");
+        if (file == null || file.isBlank()) return;
+        double after = Double.parseDouble(System.getProperty("lab.snapshotAfter", "5"));
+        javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(after));
+        wait.setOnFinished(e -> {
+            javafx.scene.image.WritableImage img = stage.getScene().snapshot(null);
+            int w = (int) img.getWidth(), h = (int) img.getHeight();
+            java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) out.setRGB(x, y, img.getPixelReader().getArgb(x, y));
+            try {
+                javax.imageio.ImageIO.write(out, "png", new java.io.File(file));
+                System.out.println("Partytime lab: snapshot " + file);
+            } catch (java.io.IOException ex) {
+                System.out.println("Partytime lab: snapshot failed: " + ex);
+            }
+            Platform.exit();
+            System.exit(0);
+        });
+        wait.play();
     }
 
     private static String opModeName(Class<?> c) {

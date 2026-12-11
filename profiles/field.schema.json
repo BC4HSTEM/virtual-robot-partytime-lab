@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Partytime lab field setup",
+  "description": "The season's game pieces and where they start. One file per season: field/field.json. Positions are Pedro inches (0-144, origin bottom-left of the simulator's field picture).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "game": {
+      "type": "string"
+    },
+    "ballName": {
+      "type": "string",
+      "default": "ball",
+      "description": "What the team calls a game piece, used in messages"
+    },
+    "ballDiameterIn": {
+      "type": "number",
+      "exclusiveMinimum": 0.5,
+      "maximum": 12,
+      "default": 5
+    },
+    "ballMassG": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000,
+      "default": 75
+    },
+    "ballColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "default": "#f6c945"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "balls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 144
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 144
+          }
+        }
+      }
+    }
+  }
+}

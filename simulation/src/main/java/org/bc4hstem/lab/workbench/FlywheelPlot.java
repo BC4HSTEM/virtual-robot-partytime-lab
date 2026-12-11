@@ -31,7 +31,7 @@ final class FlywheelPlot {
 
     /** The result of one run. */
     record Run(String name, double target, double top, double[] t, double[] speed, FlywheelModel.Shot shot,
-               double reachedAt, double recoveredAt, double peakAmps, double timeConstant) {
+               double reachedAt, double recoveredAt, double peakAmps, double timeConstant, double flightInches, double launchAngle) {
 
         /** Plain-language summary under the plot. */
         String facts() {
@@ -45,12 +45,15 @@ final class FlywheelPlot {
                         Double.isNaN(recoveredAt) ? "; it hasn't recovered 1 s later"
                                 : String.format("; back to speed in %.2f s", recoveredAt - SHOT_AT)));
             }
+            if (!Double.isNaN(flightInches)) {
+                s.add(String.format("Launched at %.0f° from the robot, the ball lands about %.0f in away (with air drag, flat floor).", launchAngle, flightInches));
+            }
             s.add(String.format("Top speed %.0f ticks/s · spin-up time constant %.2f s · peak current %.1f A.", top, timeConstant, peakAmps));
             return String.join("\n", s);
         }
     }
 
-    static Run simulate(RobotProfile.Mechanism m, double batteryVolts, double target) {
+    static Run simulate(RobotProfile.Mechanism m, double batteryVolts, double target, RobotProfile.Balls balls) {
         FlywheelModel f = FlywheelModel.fromProfile(m, batteryVolts);
         double ballKg = (m.flywheel == null ? new RobotProfile.Flywheel() : m.flywheel).ballMassG / 1000;
         int n = (int) Math.round(SECONDS / STEP) + 1;
@@ -69,7 +72,16 @@ final class FlywheelPlot {
             f.step(STEP);
             peak = Math.max(peak, Math.abs(f.currentAmps()));
         }
-        return new Run(m.name, target, f.topTicksPerSecond(), t, v, shot, reached, recovered, peak, f.timeConstant());
+        // how far the shot at 2 s flies: the balls section's angle and height, or the lab defaults
+        RobotProfile.Balls b = balls == null ? new RobotProfile.Balls() : balls;
+        double flight = Double.NaN;
+        if (shot != null && shot.exitSpeedMps() > 0) {
+            double radius = 2.5 * 0.0254;
+            org.bc4hstem.lab.balls.Flight fl = new org.bc4hstem.lab.balls.Flight(0, 0, Math.max(radius, b.launchHeightIn * 0.0254),
+                    shot.exitSpeedMps(), 0, Math.toRadians(b.launchAngleDeg), 0, 0, radius, ballKg);
+            flight = fl.predictLanding()[0] / 0.0254;
+        }
+        return new Run(m.name, target, f.topTicksPerSecond(), t, v, shot, reached, recovered, peak, f.timeConstant(), flight, b.launchAngleDeg);
     }
 
     static void draw(Canvas canvas, Run run, double hoverX) {

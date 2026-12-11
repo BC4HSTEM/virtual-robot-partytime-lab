@@ -74,7 +74,8 @@ The `$schema` line makes Android Studio and VS Code autocomplete fields and flag
 | `drivetrain.motors` | Wheel position → hardware name |
 | `localizer` | `{ "type": "pinpoint", "name": "odo" }` or `{ "type": "none" }` |
 | `batteryVolts` | Optional, default 12.5. Lower voltage means a lower top speed for every motor |
-| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo`, or `crservo` (optional `maxDegreesPerSecond`, default 360) |
+| `balls` | Optional: how game pieces move through the robot (intake, feeder, gate, launcher). See [Mechanisms: game pieces](mechanisms.md#game-pieces) |
+| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), or `crservo` (optional `maxDegreesPerSecond`, default 360) |
 
 Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
 `RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
@@ -93,9 +94,11 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 | Mecanum drive | upstream's physics model (mass, motor torque, friction), the one virtual_robot recommends for Pedro |
 | Pinpoint | reports the ideal robot pose. Pod offsets and directions are not modelled yet |
 | Flywheels | physical model: spin-up, top speed, battery voltage, velocity control, shots. See [Mechanisms](mechanisms.md) |
-| Other mechanisms | generic: motors have encoders and velocity control, servos hold a position, CR servos spin. Nothing is drawn yet |
+| Servos | move at their spec-sheet speed; `getPosition()` returns the command, as on the robot |
+| Game pieces | on the field, intake, feeder, gate, launch and flight. See [Mechanisms](mechanisms.md#game-pieces) |
+| Other mechanisms | generic: motors have encoders and velocity control, CR servos spin |
 
-Pusher, feeder, intake and turret models come next, each with its own Workbench panel.
+The turret model comes next.
 
 ## Placing the robot
 

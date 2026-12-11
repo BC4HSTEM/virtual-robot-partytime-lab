@@ -40,6 +40,19 @@ public final class ValidateProfiles {
                 System.out.println("✗ " + e.getMessage());
             }
         }
+        // The season's field file, next to the profiles folder: field/field.json
+        Path field = dir.toAbsolutePath().getParent().resolve("field").resolve("field.json");
+        if (Files.isRegularFile(field)) {
+            try {
+                org.bc4hstem.lab.balls.FieldSetup f = new com.google.gson.Gson().fromJson(Files.readString(field), org.bc4hstem.lab.balls.FieldSetup.class);
+                List<String> problems = f.validate();
+                if (problems.isEmpty()) System.out.println("✓ field/field.json (" + f.balls.size() + " " + f.ballName + ")");
+                else { bad++; System.out.println("✗ field/field.json:\n  " + String.join("\n  ", problems)); }
+            } catch (RuntimeException e) {
+                bad++;
+                System.out.println("✗ field/field.json: not valid JSON (" + e.getMessage() + ")");
+            }
+        }
         if (bad > 0) {
             System.out.println(bad + " of " + files.size() + " profiles need fixing.");
             System.exit(1);

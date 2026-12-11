@@ -25,6 +25,7 @@ public class FlywheelMotor extends DcMotorExImpl {
     private double reachedTarget = Double.NaN;   // target we already reported on
     private double targetSetAt;
     private double unreachableReported = Double.NaN;
+    private boolean afterShot;
 
     public FlywheelMotor(String name, MotorType type, DcMotorControllerImpl controller, int port,
                          FlywheelModel model, double ballMassKg) {
@@ -77,6 +78,7 @@ public class FlywheelMotor extends DcMotorExImpl {
         if (ticksPerSecond != model.targetTicksPerSecond() || !model.velocityMode()) {
             targetSetAt = model.seconds();
             reachedTarget = Double.NaN;
+            afterShot = false;
         }
         model.setVelocity(ticksPerSecond);
     }
@@ -126,6 +128,7 @@ public class FlywheelMotor extends DcMotorExImpl {
                 name, s.ticksPerSecondBefore(), s.ticksPerSecondAfter(), s.dropFraction() * 100, s.exitSpeedMps());
         reachedTarget = Double.NaN;
         targetSetAt = model.seconds();
+        afterShot = true;
         return s;
     }
 
@@ -144,7 +147,9 @@ public class FlywheelMotor extends DcMotorExImpl {
         double waited = model.seconds() - targetSetAt;
         if (Double.isNaN(reachedTarget) && Math.abs(speed - target) <= Math.abs(target) * 0.02) {
             reachedTarget = target;
-            System.out.printf("Partytime lab: %s reached %.0f ticks/s in %.2f s%n", name, Math.abs(target), waited);
+            if (afterShot) System.out.printf("Partytime lab: %s back to %.0f ticks/s %.2f s after the shot%n", name, Math.abs(target), waited);
+            else System.out.printf("Partytime lab: %s reached %.0f ticks/s in %.2f s%n", name, Math.abs(target), waited);
+            afterShot = false;
         }
         if (target != unreachableReported && Math.abs(target) > model.topTicksPerSecond() && waited > 1.0) {
             unreachableReported = target;

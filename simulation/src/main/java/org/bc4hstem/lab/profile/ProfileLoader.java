@@ -141,9 +141,41 @@ public final class ProfileLoader {
                 if ("motor".equals(m.type) || "flywheel".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
                 if ("flywheel".equals(m.type)) checkFlywheel(at, m, problems);
                 if (m.maxDegreesPerSecond != null && m.maxDegreesPerSecond <= 0) problems.add(at + ".maxDegreesPerSecond: must be positive");
+                if (m.rangeDegrees != null && !(m.rangeDegrees > 0 && m.rangeDegrees <= 3600)) problems.add(at + ".rangeDegrees: degrees between position 0 and 1, e.g. 270");
+                if (m.secondsPer60Degrees != null && !(m.secondsPer60Degrees > 0 && m.secondsPer60Degrees <= 5)) problems.add(at + ".secondsPer60Degrees: from the servo's spec sheet, e.g. 0.14");
             }
         }
+        if (p.balls != null) checkBalls(p, problems);
         return problems;
+    }
+
+    public static final List<String> SIDES = List.of("front", "back", "left", "right");
+
+    private static void checkBalls(RobotProfile p, List<String> problems) {
+        RobotProfile.Balls b = p.balls;
+        if (b.capacity < 1 || b.capacity > 20) problems.add("balls.capacity: between 1 and 20");
+        if (b.preload < 0 || b.preload > b.capacity) problems.add("balls.preload: between 0 and capacity (" + b.capacity + ")");
+        if (!SIDES.contains(b.intakeSide)) problems.add("balls.intakeSide: one of " + SIDES);
+        if (!SIDES.contains(b.launchSide)) problems.add("balls.launchSide: one of " + SIDES);
+        if (!(b.intakeWidthIn > 0 && b.intakeWidthIn <= 18)) problems.add("balls.intakeWidthIn: between 0 and 18 inches");
+        if (!(b.degreesPerBall > 0 && b.degreesPerBall <= 3600)) problems.add("balls.degreesPerBall: how far the feeder turns per ball, e.g. 90 for 4 slots");
+        if (!(b.launchAngleDeg >= 0 && b.launchAngleDeg <= 90)) problems.add("balls.launchAngleDeg: between 0 and 90");
+        if (!(b.launchHeightIn >= 0 && b.launchHeightIn <= 48)) problems.add("balls.launchHeightIn: between 0 and 48 inches");
+        mechanismOfType(p, "balls.intake", b.intake, Set.of("motor"), problems);
+        mechanismOfType(p, "balls.feeder", b.feeder, Set.of("crservo", "motor"), problems);
+        mechanismOfType(p, "balls.gate", b.gate, Set.of("servo"), problems);
+        mechanismOfType(p, "balls.launcher", b.launcher, Set.of("flywheel"), problems);
+        if (b.gate != null && (b.gateOpenAbove == null) == (b.gateOpenBelow == null)) {
+            problems.add("balls.gate: give exactly one of gateOpenAbove or gateOpenBelow");
+        }
+    }
+
+    private static void mechanismOfType(RobotProfile p, String where, String name, Set<String> types, List<String> problems) {
+        if (name == null) return;
+        RobotProfile.Mechanism m = p.mechanisms == null ? null
+                : p.mechanisms.stream().filter(x -> x != null && name.equals(x.name)).findFirst().orElse(null);
+        if (m == null) problems.add(where + ": no mechanism named \"" + name + "\" (or set it to null if the robot has none)");
+        else if (!types.contains(m.type)) problems.add(where + ": \"" + name + "\" is a " + m.type + "; it needs to be a " + String.join(" or ", types));
     }
 
     private static boolean oneOf(Set<String> allowed, String value) {
