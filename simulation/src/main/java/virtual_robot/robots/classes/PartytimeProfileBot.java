@@ -14,6 +14,9 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import org.bc4hstem.lab.field.FieldFrame;
+import org.bc4hstem.lab.mechanisms.LabTelemetry;
+import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
+import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
 import org.bc4hstem.lab.profile.ProfileLoader;
 import org.bc4hstem.lab.profile.RobotProfile;
 import org.dyn4j.geometry.Transform;
@@ -104,7 +107,8 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
             hardwareMap.setActive(false);
         }
 
-        // Mechanisms from the profile. Step 5 replaces these generic actuators with physical models.
+        // Mechanisms from the profile. "flywheel" has a physical model; the others are still upstream's generic actuators.
+        LabTelemetry.clear();
         DcMotorControllerImpl controller = motorController1;
         int port = 0;
         for (RobotProfile.Mechanism m : p.mechanisms) {
@@ -114,6 +118,16 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
                     DcMotorExImpl motor = new DcMotorExImpl(MotorType.valueOf(m.motorType), controller, port++);
                     mechanismMotors.add(motor);
                     hardwareMap.put(m.name, motor);
+                }
+                case "flywheel" -> {
+                    if (port == 4) { controller = new DcMotorControllerImpl(); port = 0; }
+                    double ball = (m.flywheel == null ? new RobotProfile.Flywheel() : m.flywheel).ballMassG / 1000;
+                    FlywheelMotor flywheel = new FlywheelMotor(m.name, MotorType.valueOf(m.motorType), controller, port++,
+                            FlywheelModel.fromProfile(m, p.batteryVoltsOrDefault()), ball);
+                    mechanismMotors.add(flywheel);
+                    hardwareMap.put(m.name, flywheel);
+                    System.out.printf("Partytime lab: %s is a flywheel: top speed about %.0f ticks/s on %.1f V, spin-up time constant %.2f s%n",
+                            m.name, flywheel.model().topTicksPerSecond(), p.batteryVoltsOrDefault(), flywheel.model().timeConstant());
                 }
                 case "servo" -> hardwareMap.put(m.name, new ServoImpl());
                 case "crservo" -> {

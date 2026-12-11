@@ -53,7 +53,8 @@ Saving writes `robot-profiles/<id>.json`. Commit it on your robot's branch like 
   },
   "localizer": { "type": "pinpoint", "name": "odo" },
   "mechanisms": [
-    { "type": "motor",   "name": "launcher", "motorType": "RevUltraPlanetaryOneToOne" },
+    { "type": "flywheel", "name": "launcher", "motorType": "RevUltraPlanetaryOneToOne",
+      "flywheel": { "gearRatio": 1, "wheelDiameterMm": 96, "wheelMassG": 150, "ballMassG": 75 } },
     { "type": "crservo", "name": "windMill" },
     { "type": "servo",   "name": "pusher" }
   ]
@@ -72,7 +73,8 @@ The `$schema` line makes Android Studio and VS Code autocomplete fields and flag
 | `drivetrain.motorType` | Simulator motor model for the wheels (see below) |
 | `drivetrain.motors` | Wheel position → hardware name |
 | `localizer` | `{ "type": "pinpoint", "name": "odo" }` or `{ "type": "none" }` |
-| `mechanisms[]` | `motor` (needs `motorType`), `servo`, or `crservo` (optional `maxDegreesPerSecond`, default 360) |
+| `batteryVolts` | Optional, default 12.5. Lower voltage means a lower top speed for every motor |
+| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo`, or `crservo` (optional `maxDegreesPerSecond`, default 360) |
 
 Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
 `RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
@@ -90,9 +92,10 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 |---|---|
 | Mecanum drive | upstream's physics model (mass, motor torque, friction), the one virtual_robot recommends for Pedro |
 | Pinpoint | reports the ideal robot pose. Pod offsets and directions are not modelled yet |
-| Mechanisms | generic: motors have encoders and velocity control, servos hold a position, CR servos spin. Nothing is drawn yet |
+| Flywheels | physical model: spin-up, top speed, battery voltage, velocity control, shots. See [Mechanisms](mechanisms.md) |
+| Other mechanisms | generic: motors have encoders and velocity control, servos hold a position, CR servos spin. Nothing is drawn yet |
 
-Mechanism physics (flywheel spin-up, feeder, intake, turret) comes next, each with its own Workbench panel and live plot.
+Pusher, feeder, intake and turret models come next, each with its own Workbench panel.
 
 ## Placing the robot
 

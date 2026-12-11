@@ -43,7 +43,8 @@ public class LabApplication extends VirtualRobotApplication {
 
     /**
      * {@code -Plab.autoInit="Blue Auto"}: pick that OpMode (by its @TeleOp/@Autonomous name or class name)
-     * and press INIT. Used by CI smoke tests and for quick checks; students normally click.
+     * and press INIT. With {@code -Plab.autoStart=2}, also press START 2 seconds later.
+     * Used by CI smoke tests and for quick checks; students normally click.
      */
     @SuppressWarnings("unchecked")
     private static void autoInit(VirtualRobotController controller, String wanted) {
@@ -58,6 +59,14 @@ public class LabApplication extends VirtualRobotApplication {
             opModes.setValue(match);
             ((Button) field(controller, "driverButton")).fire();
             System.out.println("Partytime lab: INIT " + opModeName(match));
+            String autoStart = System.getProperty("lab.autoStart");
+            if (autoStart != null && !autoStart.isBlank()) {
+                Button driver = (Button) field(controller, "driverButton");
+                javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(
+                        javafx.util.Duration.seconds(Double.parseDouble(autoStart.trim())));
+                wait.setOnFinished(e -> { driver.fire(); System.out.println("Partytime lab: START " + opModeName(match)); });
+                wait.play();
+            }
         } catch (ReflectiveOperationException | RuntimeException e) {
             System.out.println("Partytime lab: lab.autoInit failed: " + e);
         }

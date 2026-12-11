@@ -36,16 +36,28 @@
         "name": { "type": "string", "description": "Hardware name of the Pinpoint, e.g. odo" }
       }
     },
+    "batteryVolts": { "type": "number", "minimum": 9, "maximum": 14.5, "default": 12.5, "description": "Battery voltage for the simulator: fresh about 13, tired 12 or less. Lower means a lower top speed" },
     "mechanisms": {
       "type": "array",
       "items": {
         "type": "object",
         "required": ["type", "name"],
         "properties": {
-          "type": { "enum": ["motor", "servo", "crservo"] },
+          "type": { "enum": ["motor", "flywheel", "servo", "crservo"] },
           "name": { "type": "string", "description": "Hardware name, e.g. launcher" },
           "motorType": { "$ref": "#/$defs/motorType" },
           "maxDegreesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
+          "flywheel": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "For type flywheel (motor: RevUltraPlanetaryOneToOne, Gobilda192 or Gobilda137). Measure these on the real robot",
+            "properties": {
+              "gearRatio": { "type": "number", "exclusiveMinimum": 0, "maximum": 20, "default": 1, "description": "Motor turns per wheel turn: 1 = direct drive, 0.5 = wheel spins twice as fast" },
+              "wheelDiameterMm": { "type": "number", "minimum": 20, "maximum": 300, "default": 96 },
+              "wheelMassG": { "type": "number", "exclusiveMinimum": 0, "maximum": 5000, "default": 150, "description": "Everything that spins with the wheel: wheels, hubs, shaft, added weight" },
+              "ballMassG": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000, "default": 75, "description": "One game piece" }
+            }
+          },
           "notes": { "type": "string" }
         }
       }
