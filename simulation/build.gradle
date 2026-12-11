@@ -51,7 +51,15 @@ dependencies {
     }
     // Upstream ships its libraries as jars. Use them as-is so we match upstream exactly.
     implementation fileTree(dir: "$vr/lib", include: '*.jar', exclude: '*-sources.jar')
+    // Robot profiles (robot-profiles/<bot>.json)
+    implementation 'com.google.code.gson:gson:2.13.2'
+
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+test { useJUnitPlatform() }
 
 sourceSets {
     main {
@@ -83,6 +91,29 @@ tasks.named('run') {
     workingDir = vr
     // JavaFX and Jamepad load native libraries; JDK 25 asks us to allow that explicitly.
     jvmArgs '--enable-native-access=ALL-UNNAMED'
+    // Which robot to simulate: -Plab.profile=green, else lab.defaultProfile from gradle.properties.
+    def profile = labProfileFile()
+    if (profile) systemProperty 'lab.profile', profile.absolutePath
+}
+
+// ---- Robot profiles ----------------------------------------------------------------------------
+// A season repo keeps one profile per robot in robot-profiles/<id>.json (folder: lab.profilesDir).
+def profilesDir = rootProject.file(findProperty('lab.profilesDir') ?: 'robot-profiles')
+def labProfileFile() {
+    def id = findProperty('lab.profile') ?: findProperty('lab.defaultProfile')
+    if (!id) return null
+    def f = new File(rootProject.file(findProperty('lab.profilesDir') ?: 'robot-profiles'), "${id}.json")
+    if (!f.isFile()) throw new GradleException("Robot profile '${id}' not found: expected ${f}")
+    return f
+}
+
+// ./gradlew :Simulation:validateProfiles  ->  checks every robot profile without opening the simulator
+tasks.register('validateProfiles', JavaExec) {
+    group = 'lab'
+    description = 'Checks every robot-profiles/*.json for mistakes (names, motor types, duplicates).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.profile.ValidateProfiles'
+    args profilesDir.absolutePath
 }
 
 // ---- Compatibility inventory -------------------------------------------------------------------

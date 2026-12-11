@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- Partytime lab: chassis drawing for PartytimeProfileBot. Color and badge come from the robot profile. -->
+
+<?import javafx.scene.Group?>
+<?import javafx.scene.shape.Rectangle?>
+<?import javafx.scene.text.Font?>
+<?import javafx.scene.text.Text?>
+
+<Group xmlns="http://javafx.com/javafx/8.0.172-ea" xmlns:fx="http://javafx.com/fxml/1" fx:controller="virtual_robot.robots.classes.PartytimeProfileBot">
+    <children>
+        <Rectangle fx:id="chassis" arcHeight="5.0" arcWidth="5.0" fill="#ffd23f" height="75.0" stroke="BLACK" strokeType="INSIDE" width="75.0" />
+        <!-- wheels -->
+        <Rectangle arcHeight="5.0" arcWidth="5.0" fill="#2a3958" height="20.0" stroke="BLACK" strokeType="INSIDE" width="10.0" />
+        <Rectangle arcHeight="5.0" arcWidth="5.0" fill="#2a3958" height="20.0" stroke="BLACK" strokeType="INSIDE" width="10.0" x="65.0" />
+        <Rectangle arcHeight="5.0" arcWidth="5.0" fill="#2a3958" height="20.0" stroke="BLACK" strokeType="INSIDE" width="10.0" y="55.0" />
+        <Rectangle arcHeight="5.0" arcWidth="5.0" fill="#2a3958" height="20.0" stroke="BLACK" strokeType="INSIDE" width="10.0" x="65.0" y="55.0" />
+        <!-- front marker -->
+        <Rectangle arcHeight="5.0" fill="#111a2e" height="8.0" width="20.0" x="27.5" />
+        <!-- robot initial (M / G / O) -->
+        <Text fx:id="badge" fill="#111a2e" text="?" textAlignment="CENTER" x="27.0" y="48.0">
+            <font><Font name="System Bold" size="24.0" /></font>
+        </Text>
+    </children>
+</Group>

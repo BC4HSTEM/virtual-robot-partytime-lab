@@ -1,0 +1,18 @@
+{
+  "id": "example-mecanum",
+  "name": "Example Mecanum",
+  "color": "#ffd23f",
+  "notes": "Bundled with the lab. Uses virtual_robot's own hardware names, so the upstream example OpModes run.",
+  "drivetrain": {
+    "type": "mecanum",
+    "motorType": "Gobilda192",
+    "motors": {
+      "frontLeft": "front_left_motor",
+      "frontRight": "front_right_motor",
+      "backLeft": "back_left_motor",
+      "backRight": "back_right_motor"
+    }
+  },
+  "localizer": { "type": "pinpoint", "name": "pinpoint" },
+  "mechanisms": []
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Partytime lab robot profile",
+  "description": "Describes one real robot for the simulator. Hardware names must match TeamCode and the Driver Hub configuration.",
+  "type": "object",
+  "required": ["id", "name", "drivetrain"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Matches the file name and the bots/<id>/main branch, e.g. green" },
+    "name": { "type": "string", "description": "Display name, e.g. Green Bot" },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Chassis color in the simulator" },
+    "season": { "type": "string" },
+    "notes": { "type": "string" },
+    "drivetrain": {
+      "type": "object",
+      "required": ["type", "motorType", "motors"],
+      "properties": {
+        "type": { "enum": ["mecanum"], "description": "Tank, X-drive and swerve come later" },
+        "motorType": { "$ref": "#/$defs/motorType" },
+        "motors": {
+          "type": "object",
+          "description": "Wheel position -> hardware name",
+          "required": ["frontLeft", "frontRight", "backLeft", "backRight"],
+          "properties": {
+            "frontLeft": { "type": "string" }, "frontRight": { "type": "string" },
+            "backLeft": { "type": "string" }, "backRight": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "localizer": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["pinpoint", "none"] },
+        "name": { "type": "string", "description": "Hardware name of the Pinpoint, e.g. odo" }
+      }
+    },
+    "mechanisms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "name"],
+        "properties": {
+          "type": { "enum": ["motor", "servo", "crservo"] },
+          "name": { "type": "string", "description": "Hardware name, e.g. launcher" },
+          "motorType": { "$ref": "#/$defs/motorType" },
+          "maxDegreesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "motorType": {
+      "enum": ["Neverest40", "Neverest20", "NeverestOrbital20", "Neverest60", "Gobilda192", "Gobilda137", "RevUltraPlanetaryOneToOne"],
+      "description": "Simulator motor model. Gobilda192 = goBILDA 19.2:1 (312 RPM, 537.6 ticks/rev); RevUltraPlanetaryOneToOne = 6000 RPM bare (28 ticks/rev)"
+    }
+  }
+}

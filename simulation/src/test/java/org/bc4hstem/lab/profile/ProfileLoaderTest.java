@@ -1,0 +1,77 @@
+package org.bc4hstem.lab.profile;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.StringReader;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProfileLoaderTest {
+
+    private static final String VALID = """
+            {
+              "id": "green", "name": "Green Bot", "color": "#3ddc97",
+              "drivetrain": { "type": "mecanum", "motorType": "Gobilda192",
+                "motors": { "frontLeft": "frontLeft", "frontRight": "frontRight", "backLeft": "backLeft", "backRight": "backRight" } },
+              "localizer": { "type": "pinpoint", "name": "odo" },
+              "mechanisms": [
+                { "type": "motor", "name": "launcher", "motorType": "RevUltraPlanetaryOneToOne" },
+                { "type": "servo", "name": "pusher" },
+                { "type": "crservo", "name": "windMill" }
+              ]
+            }""";
+
+    private static RobotProfile parse(String json) {
+        return ProfileLoader.parse(new StringReader(json), "test.json");
+    }
+
+    private static ProfileException problemsWith(String json) {
+        return assertThrows(ProfileException.class, () -> parse(json));
+    }
+
+    @Test
+    void validProfileLoads() {
+        RobotProfile p = parse(VALID);
+        assertEquals("green", p.id);
+        assertEquals("odo", p.localizer.name);
+        assertEquals(3, p.mechanisms.size());
+    }
+
+    @Test
+    void bundledExampleIsValid() {
+        System.clearProperty(ProfileLoader.PROFILE_PROPERTY);
+        assertEquals("example-mecanum", ProfileLoader.loadSelected().id);
+    }
+
+    @Test
+    void duplicateHardwareNameIsReported() {
+        ProfileException e = problemsWith(VALID.replace("\"name\": \"pusher\"", "\"name\": \"launcher\""));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("\"launcher\" is used twice")), e.getMessage());
+    }
+
+    @Test
+    void unknownMotorTypeListsChoices() {
+        ProfileException e = problemsWith(VALID.replace("RevUltraPlanetaryOneToOne", "Gobilda6000"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("unknown motor \"Gobilda6000\"") && s.contains("Gobilda192")), e.getMessage());
+    }
+
+    @Test
+    void missingWheelIsReported() {
+        ProfileException e = problemsWith(VALID.replace("\"backRight\": \"backRight\"", "\"rearRight\": \"backRight\""));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("drivetrain.motors.backRight: missing")), e.getMessage());
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("rearRight: unknown wheel")), e.getMessage());
+    }
+
+    @Test
+    void everyProblemIsReportedAtOnce() {
+        ProfileException e = problemsWith(VALID.replace("\"green\"", "\"Green Bot!\"").replace("#3ddc97", "green")
+                .replace("\"servo\"", "\"hydraulic\""));
+        assertEquals(3, e.problems().size(), e.getMessage());
+    }
+
+    @Test
+    void badJsonIsExplained() {
+        ProfileException e = problemsWith("{ \"id\": ");
+        assertTrue(e.problems().get(0).startsWith("not valid JSON"), e.getMessage());
+    }
+}

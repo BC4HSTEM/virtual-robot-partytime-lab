@@ -15,4 +15,5 @@ From a terminal: `./gradlew :Simulation:run`
 
 > 🚧 Under construction. Setup, SourceTree, branching and Workbench guides are coming.
 
+- [Robot profiles: describe your robot to the simulator](docs/robot-profiles.md)
 - [The PARTY engineering design process](docs/PARTY.md)

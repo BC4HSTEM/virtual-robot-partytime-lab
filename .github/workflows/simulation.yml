@@ -23,8 +23,8 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compile simulator
-        run: ./gradlew :Simulation:compileJava --console=plain
+      - name: Compile simulator and run lab tests
+        run: ./gradlew :Simulation:test --console=plain
 
   smoke:
     name: Launch smoke test (Linux, virtual display)
@@ -47,6 +47,7 @@ jobs:
           xvfb-run -a timeout 120 ./gradlew :Simulation:run --console=plain > sim.log 2>&1
           cat sim.log
           grep -q "Initializing virtual gamepad" sim.log || { echo "::error::Simulator window did not start"; exit 1; }
+          grep -q "Partytime lab: hardware names" sim.log || { echo "::error::Partytime Profile Bot was not built"; exit 1; }
           if grep -q -E "^Exception|Caused by" sim.log; then echo "::error::Exception during startup"; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()

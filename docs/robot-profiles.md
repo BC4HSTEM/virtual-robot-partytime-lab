@@ -1,0 +1,86 @@
+# Robot profiles
+
+A **robot profile** describes one real robot for the simulator: its drivetrain, its odometry, and every
+motor and servo, under the **same hardware names** as TeamCode and the Driver Hub configuration.
+The simulator builds the **Partytime Profile Bot** from it, so the team's real code runs unchanged.
+No Java is written per robot.
+
+A season repo keeps one file per robot: `robot-profiles/<id>.json` (for example `mentors.json`, `green.json`, `orange.json`).
+
+## Which robot runs
+
+| How | Where |
+|---|---|
+| Default for a branch | `lab.defaultProfile=green` in `gradle.properties`. Each `bots/<bot>/main` sets its own robot. |
+| One run only | `./gradlew :Simulation:run -Plab.profile=orange` |
+| No profile at all (standalone lab) | the bundled example, which uses virtual_robot's own names |
+
+The simulator window opens on the Profile Bot. The console prints which profile it loaded and every hardware name the robot offers:
+
+```
+Partytime lab: robot profile "Mentor Bot" (mentors)
+Partytime lab: hardware names on this robot: [backLeft, backRight, ..., launcher, odo, pusher, windMill]
+```
+
+If `hardwareMap.get(...)` fails in your OpMode, compare its name with that list.
+
+## Example
+
+```json
+{
+  "$schema": "../lab/profiles/robot-profile.schema.json",
+  "id": "green",
+  "name": "Green Bot",
+  "color": "#3ddc97",
+  "drivetrain": {
+    "type": "mecanum",
+    "motorType": "Gobilda192",
+    "motors": { "frontLeft": "frontLeft", "frontRight": "frontRight", "backLeft": "backLeft", "backRight": "backRight" }
+  },
+  "localizer": { "type": "pinpoint", "name": "odo" },
+  "mechanisms": [
+    { "type": "motor",   "name": "launcher", "motorType": "RevUltraPlanetaryOneToOne" },
+    { "type": "crservo", "name": "windMill" },
+    { "type": "servo",   "name": "pusher" }
+  ]
+}
+```
+
+The `$schema` line makes Android Studio and VS Code autocomplete fields and flag mistakes while you type.
+
+## Fields
+
+| Field | Meaning |
+|---|---|
+| `id` | Lowercase, matches the file name and the `bots/<id>/main` branch |
+| `name`, `color` | Shown in the simulator: the chassis color and the first letter as a badge |
+| `drivetrain.type` | `mecanum` (tank and others come later) |
+| `drivetrain.motorType` | Simulator motor model for the wheels (see below) |
+| `drivetrain.motors` | Wheel position → hardware name |
+| `localizer` | `{ "type": "pinpoint", "name": "odo" }` or `{ "type": "none" }` |
+| `mechanisms[]` | `motor` (needs `motorType`), `servo`, or `crservo` (optional `maxDegreesPerSecond`, default 360) |
+
+Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
+`RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
+
+## Checking profiles
+
+- Android Studio: run **Check Robot Profiles**. From a terminal: `./gradlew :Simulation:validateProfiles`.
+- CI runs the same check on every pull request.
+- Every problem is listed at once, in plain words, e.g. `hardware name "launcher" is used twice`.
+- A broken profile opens the simulator with a dialog listing the problems instead of crashing.
+
+## What is simulated today
+
+| Part | Fidelity |
+|---|---|
+| Mecanum drive | upstream's physics model (mass, motor torque, friction), the one virtual_robot recommends for Pedro |
+| Pinpoint | reports the ideal robot pose. Pod offsets and directions are not modelled yet |
+| Mechanisms | generic: motors have encoders and velocity control, servos hold a position, CR servos spin. Nothing is drawn yet |
+
+Mechanism physics (flywheel spin-up, feeder, intake, turret) and the Workbench editor come next.
+
+## Known limits
+
+- Upstream's own names (`front_left_motor`, `pinpoint`, `imu`, ...) also exist on the Profile Bot. Don't reuse them for mechanisms.
+- OpModes written for a different robot (for example the starter bot's `left_drive`/`right_drive`) can't find their hardware and stop at init. That's expected.
