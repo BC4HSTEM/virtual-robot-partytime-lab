@@ -111,6 +111,20 @@ def labProfileFile() {
     return f
 }
 
+// ./gradlew :Simulation:workbench  ->  Robot Workbench: edit a robot profile with a live drawing
+tasks.register('workbench', JavaExec) {
+    group = 'lab'
+    description = 'Opens the Robot Workbench to edit robot-profiles/*.json with a live drawing.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.workbench.WorkbenchLauncher'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    args profilesDir.absolutePath, teamCodeDir.absolutePath
+    def id = findProperty('lab.profile') ?: findProperty('lab.defaultProfile')
+    if (id) systemProperty 'lab.workbench.profile', id
+    // For docs and checks: -Plab.workbench.snapshot=/path/shot.png saves a picture of the window and closes it.
+    ['lab.workbench.snapshot', 'lab.workbench.highlight'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
+}
+
 // ./gradlew :Simulation:validateProfiles  ->  checks every robot profile without opening the simulator
 tasks.register('validateProfiles', JavaExec) {
     group = 'lab'
@@ -118,6 +132,15 @@ tasks.register('validateProfiles', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'org.bc4hstem.lab.profile.ValidateProfiles'
     args profilesDir.absolutePath
+}
+
+// ./gradlew :Simulation:formatProfiles  ->  rewrites profiles in the layout the Workbench saves (no diff noise later)
+tasks.register('formatProfiles', JavaExec) {
+    group = 'lab'
+    description = 'Checks every robot profile and rewrites it in the standard layout.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.profile.ValidateProfiles'
+    args profilesDir.absolutePath, '--format'
 }
 
 // ---- Compatibility inventory -------------------------------------------------------------------

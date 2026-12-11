@@ -12,6 +12,7 @@ public final class ValidateProfiles {
 
     public static void main(String[] args) throws IOException {
         Path dir = Path.of(args.length > 0 ? args[0] : "robot-profiles");
+        boolean format = args.length > 1 && args[1].equals("--format");
         if (!Files.isDirectory(dir)) {
             System.out.println("No robot profiles folder at " + dir + ". Nothing to check.");
             return;
@@ -28,6 +29,9 @@ public final class ValidateProfiles {
                 if (!f.getFileName().toString().equals(expected)) {
                     bad++;
                     System.out.println("✗ " + f.getFileName() + ": id is \"" + p.id + "\", so the file should be named " + expected);
+                } else if (format && !Files.readString(f).equals(ProfileLoader.toJson(p))) {
+                    ProfileLoader.write(p, f);
+                    System.out.println("✓ " + f.getFileName() + " (" + p.name + "), reformatted");
                 } else {
                     System.out.println("✓ " + f.getFileName() + " (" + p.name + ")");
                 }

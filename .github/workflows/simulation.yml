@@ -49,8 +49,14 @@ jobs:
           grep -q "Initializing virtual gamepad" sim.log || { echo "::error::Simulator window did not start"; exit 1; }
           grep -q "Partytime lab: hardware names" sim.log || { echo "::error::Partytime Profile Bot was not built"; exit 1; }
           if grep -q -E "^Exception|Caused by" sim.log; then echo "::error::Exception during startup"; exit 1; fi
+      - name: Robot Workbench opens and draws
+        run: |
+          xvfb-run -a timeout 120 ./gradlew :Simulation:workbench -Plab.workbench.snapshot=$PWD/workbench.png --console=plain
+          test -s workbench.png || { echo "::error::Workbench did not render"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sim-log
-          path: sim.log
+          path: |
+            sim.log
+            workbench.png

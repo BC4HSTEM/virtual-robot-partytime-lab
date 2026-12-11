@@ -24,6 +24,20 @@ Partytime lab: hardware names on this robot: [backLeft, backRight, ..., launcher
 
 If `hardwareMap.get(...)` fails in your OpMode, compare its name with that list.
 
+## Robot Workbench
+
+The easiest way to edit a profile: pick **Robot Workbench** in Android Studio's run menu (or `./gradlew :Simulation:workbench`).
+
+![Robot Workbench](assets/workbench.png)
+
+- **Left:** the form. Pick motors by their real names; under the drivetrain motor you see what it means in numbers: simulator RPM, encoder ticks per turn and per inch, top speed.
+- **Middle:** the robot, redrawn as you type. Each wheel shows its hardware name. The Pinpoint shows its X (forward) and Y (left) axes. The field you're editing lights up blue.
+- **Right, Checks:** problems in plain words. **Save** stays off until there are none.
+- **Right, Hardware names in TeamCode:** every name your robot code asks for. ✗ means this robot doesn't have it yet. Hover to see which files use it. A ✗ from another robot's OpMode (e.g. the starter bot's `left_drive`) is fine.
+- **New robot…** copies the current robot under a new id, e.g. `yellow`.
+
+Saving writes `robot-profiles/<id>.json`. Commit it on your robot's branch like any other change, then run **Simulate Robot**.
+
 ## Example
 
 ```json
@@ -65,7 +79,7 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 
 ## Checking profiles
 
-- Android Studio: run **Check Robot Profiles**. From a terminal: `./gradlew :Simulation:validateProfiles`.
+- Android Studio: run **Check Robot Profiles**. From a terminal: `./gradlew :Simulation:validateProfiles`. `./gradlew :Simulation:formatProfiles` also rewrites files in the layout the Workbench saves.
 - CI runs the same check on every pull request.
 - Every problem is listed at once, in plain words, e.g. `hardware name "launcher" is used twice`.
 - A broken profile opens the simulator with a dialog listing the problems instead of crashing.
@@ -78,7 +92,7 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 | Pinpoint | reports the ideal robot pose. Pod offsets and directions are not modelled yet |
 | Mechanisms | generic: motors have encoders and velocity control, servos hold a position, CR servos spin. Nothing is drawn yet |
 
-Mechanism physics (flywheel spin-up, feeder, intake, turret) and the Workbench editor come next.
+Mechanism physics (flywheel spin-up, feeder, intake, turret) comes next, each with its own Workbench panel and live plot.
 
 ## Placing the robot
 

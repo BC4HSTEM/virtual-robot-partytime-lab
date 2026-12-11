@@ -74,4 +74,17 @@ class ProfileLoaderTest {
         ProfileException e = problemsWith("{ \"id\": ");
         assertTrue(e.problems().get(0).startsWith("not valid JSON"), e.getMessage());
     }
+
+    @Test
+    void missingTypesAreReportedNotCrashed() {
+        ProfileException e = problemsWith(VALID.replace("\"type\": \"servo\", ", "").replace("\"type\": \"pinpoint\", ", "\"type\": null, "));
+        assertTrue(e.problems().contains("localizer.type: missing (use " + ProfileLoader.LOCALIZERS + ")"), e.getMessage());
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("\"pusher\").type: missing")), e.getMessage());
+    }
+
+    @Test
+    void writtenProfileReadsBackTheSame() {
+        RobotProfile p = parse(VALID);
+        assertEquals(ProfileLoader.toJson(p), ProfileLoader.toJson(parse(ProfileLoader.toJson(p))));
+    }
 }

@@ -33,7 +33,7 @@ public final class ProfileLoader {
 
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
-    private static final Gson GSON = new GsonBuilder().create();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private ProfileLoader() {}
 
@@ -75,6 +75,23 @@ public final class ProfileLoader {
         return p;
     }
 
+    /** The profile as JSON, in the same layout the team's files use. */
+    public static String toJson(RobotProfile p) {
+        return GSON.toJson(p) + "\n";
+    }
+
+    /** Writes a valid profile. Refuses an invalid one, so a broken file is never saved. */
+    public static void write(RobotProfile p, Path file) throws IOException {
+        List<String> problems = validate(p);
+        if (!problems.isEmpty()) throw new ProfileException(file.getFileName().toString(), problems);
+        Files.writeString(file, toJson(p), StandardCharsets.UTF_8);
+    }
+
+    /** A deep copy (via JSON), so the editor can change a profile without touching the loaded one. */
+    public static RobotProfile copy(RobotProfile p) {
+        return GSON.fromJson(GSON.toJson(p), RobotProfile.class);
+    }
+
     /** Every problem with the profile, in plain language. Empty means valid. */
     public static List<String> validate(RobotProfile p) {
         List<String> problems = new ArrayList<>();
@@ -87,7 +104,8 @@ public final class ProfileLoader {
         if (p.drivetrain == null) {
             problems.add("drivetrain: missing");
         } else {
-            if (!DRIVETRAINS.contains(p.drivetrain.type)) problems.add("drivetrain.type: \"" + p.drivetrain.type + "\" is not supported yet (supported: " + DRIVETRAINS + ")");
+            if (p.drivetrain.type == null) problems.add("drivetrain.type: missing (use " + DRIVETRAINS + ")");
+            else if (!oneOf(DRIVETRAINS, p.drivetrain.type)) problems.add("drivetrain.type: \"" + p.drivetrain.type + "\" is not supported yet (supported: " + DRIVETRAINS + ")");
             checkMotorType("drivetrain.motorType", p.drivetrain.motorType, problems);
             for (String wheel : WHEELS) {
                 String n = p.drivetrain.motors == null ? null : p.drivetrain.motors.get(wheel);
@@ -102,7 +120,8 @@ public final class ProfileLoader {
         }
 
         if (p.localizer != null) {
-            if (!LOCALIZERS.contains(p.localizer.type)) problems.add("localizer.type: \"" + p.localizer.type + "\" is not supported yet (supported: " + LOCALIZERS + ")");
+            if (p.localizer.type == null) problems.add("localizer.type: missing (use " + LOCALIZERS + ")");
+            else if (!oneOf(LOCALIZERS, p.localizer.type)) problems.add("localizer.type: \"" + p.localizer.type + "\" is not supported yet (supported: " + LOCALIZERS + ")");
             if ("pinpoint".equals(p.localizer.type)) {
                 if (p.localizer.name == null || p.localizer.name.isBlank()) problems.add("localizer.name: missing hardware name");
                 else claim(p.localizer.name, "localizer.name", names, problems);
@@ -116,12 +135,17 @@ public final class ProfileLoader {
                 if (m == null) { problems.add(at + ": empty entry"); continue; }
                 if (m.name == null || m.name.isBlank()) problems.add(at + ".name: missing hardware name");
                 else { at = at + " (\"" + m.name + "\")"; claim(m.name, at + ".name", names, problems); }
-                if (!MECHANISMS.contains(m.type)) problems.add(at + ".type: \"" + m.type + "\" is not supported (use " + MECHANISMS + ")");
+                if (m.type == null) problems.add(at + ".type: missing (use " + MECHANISMS + ")");
+                else if (!oneOf(MECHANISMS, m.type)) problems.add(at + ".type: \"" + m.type + "\" is not supported (use " + MECHANISMS + ")");
                 if ("motor".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
                 if (m.maxDegreesPerSecond != null && m.maxDegreesPerSecond <= 0) problems.add(at + ".maxDegreesPerSecond: must be positive");
             }
         }
         return problems;
+    }
+
+    private static boolean oneOf(Set<String> allowed, String value) {
+        return value != null && allowed.contains(value);   // Set.of(...).contains(null) throws
     }
 
     private static void claim(String name, String where, Set<String> names, List<String> problems) {

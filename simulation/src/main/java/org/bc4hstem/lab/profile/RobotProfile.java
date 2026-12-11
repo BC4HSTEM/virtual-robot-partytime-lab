@@ -1,5 +1,7 @@
 package org.bc4hstem.lab.profile;
 
+import com.google.gson.annotations.SerializedName;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +15,9 @@ import java.util.Map;
  * e.g. {@code hardwareMap.get(DcMotorEx.class, "launcher")} needs a mechanism named "launcher".
  */
 public final class RobotProfile {
+    /** Editor hint: path to robot-profile.schema.json. Ignored by the simulator. */
+    @SerializedName("$schema")
+    public String schema;
     public String id;
     public String name;
     /** Chassis color in the simulator, e.g. "#3ddc97". */

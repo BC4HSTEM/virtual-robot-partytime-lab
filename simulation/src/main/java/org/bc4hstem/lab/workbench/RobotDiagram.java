@@ -1,0 +1,249 @@
+package org.bc4hstem.lab.workbench;
+
+import javafx.geometry.VPos;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
+import org.bc4hstem.lab.profile.RobotProfile;
+
+import java.util.Map;
+
+/**
+ * Top-down drawing of a robot profile: chassis, wheels with their hardware names, mecanum rollers,
+ * the Pinpoint and its axes, and the mechanisms. Redrawn on every edit.
+ */
+final class RobotDiagram {
+    static final Color BACKGROUND = Color.web("#111a2e");
+    private static final Color INK = Color.web("#e8ecf4");
+    private static final Color MUTED = Color.web("#8a96ad");
+    private static final Color HIGHLIGHT = Color.web("#4cc9f0");
+    private static final Color WHEEL = Color.web("#2a3958");
+
+    private RobotDiagram() {}
+
+    /**
+     * @param highlight the part being edited: a wheel key (frontLeft...), "localizer", "mech:<index>", or null
+     */
+    static void draw(GraphicsContext g, double w, double h, RobotProfile p, String highlight) {
+        g.setFill(BACKGROUND);
+        g.fillRect(0, 0, w, h);
+        if (p == null || p.drivetrain == null) return;
+
+        double mechPanel = 215;                                   // mechanisms list on the right
+        double size = Math.max(120, Math.min(w - mechPanel - 2 * 115, h - 150));   // room for wheel names both sides
+        double cx = (w - mechPanel) / 2, cy = h / 2 + 5;
+        double half = size / 2;
+        double left = cx - half, top = cy - half;
+        Color body = safeColor(p.color);
+
+        // front arrow
+        g.setFill(MUTED);
+        g.setFont(Font.font("System", FontWeight.BOLD, 12));
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setTextBaseline(VPos.BOTTOM);
+        g.fillText("FRONT", cx, top - 22);
+        g.fillPolygon(new double[]{cx - 9, cx + 9, cx}, new double[]{top - 8, top - 8, top - 20}, 3);
+
+        // chassis
+        g.setFill(body.deriveColor(0, 1, 1, 0.9));
+        g.fillRoundRect(left, top, size, size, 14, 14);
+        g.setStroke(Color.BLACK);
+        g.setLineWidth(2);
+        g.strokeRoundRect(left, top, size, size, 14, 14);
+
+        // badge
+        g.setFill(Color.web("#111a2e", 0.75));
+        g.setFont(Font.font("System", FontWeight.BOLD, size * 0.16));
+        g.setTextBaseline(VPos.CENTER);
+        String badge = p.name == null || p.name.isBlank() ? "?" : p.name.substring(0, 1).toUpperCase();
+        g.fillText(badge, cx + size * 0.28, cy + size * 0.3);   // corner, clear of the Pinpoint
+
+        // wheels: 4 in of 18 in, inset slightly
+        double ww = size * 0.16, wh = size * 0.26;
+        drawWheel(g, "frontLeft", left - ww * 0.35, top + size * 0.04, ww, wh, true, p, highlight, true);
+        drawWheel(g, "frontRight", left + size - ww * 0.65, top + size * 0.04, ww, wh, false, p, highlight, false);
+        drawWheel(g, "backLeft", left - ww * 0.35, top + size * 0.96 - wh, ww, wh, false, p, highlight, true);
+        drawWheel(g, "backRight", left + size - ww * 0.65, top + size * 0.96 - wh, ww, wh, true, p, highlight, false);
+
+        // Pinpoint at the center, with its axes: X forward, Y left
+        if (p.localizer != null && "pinpoint".equals(p.localizer.type)) {
+            boolean hl = "localizer".equals(highlight);
+            double s = size * 0.13;
+            g.setFill(Color.web("#0b1020"));
+            g.fillRoundRect(cx - s / 2, cy - s / 2, s, s, 6, 6);
+            g.setStroke(hl ? HIGHLIGHT : INK);
+            g.setLineWidth(hl ? 3 : 1.5);
+            g.strokeRoundRect(cx - s / 2, cy - s / 2, s, s, 6, 6);
+            arrow(g, cx, cy, cx, cy - size * 0.3, Color.web("#ff8a3d"), "X");
+            arrow(g, cx, cy, cx - size * 0.3, cy, Color.web("#3ddc97"), "Y");
+            g.setFill(hl ? HIGHLIGHT : INK);
+            g.setFont(Font.font("System", FontWeight.BOLD, 12));
+            g.setTextBaseline(VPos.TOP);
+            g.fillText("Pinpoint \"" + nz(p.localizer.name) + "\"", cx, cy + s / 2 + 4);
+        }
+
+        // size
+        g.setStroke(MUTED);
+        g.setLineWidth(1);
+        double dy = top + size + 52;
+        g.strokeLine(left, dy, left + size, dy);
+        g.strokeLine(left, dy - 5, left, dy + 5);
+        g.strokeLine(left + size, dy - 5, left + size, dy + 5);
+        g.setFill(MUTED);
+        g.setFont(Font.font("System", 11));
+        g.setTextBaseline(VPos.TOP);
+        g.fillText("18 in (simulator robot size, fixed for now)", cx, dy + 6);
+
+        // mechanisms
+        double mx = w - mechPanel + 10, my = 24;
+        g.setTextAlign(TextAlignment.LEFT);
+        g.setTextBaseline(VPos.TOP);
+        g.setFill(INK);
+        g.setFont(Font.font("System", FontWeight.BOLD, 14));
+        g.fillText("Mechanisms", mx, my);
+        my += 26;
+        if (p.mechanisms == null || p.mechanisms.isEmpty()) {
+            g.setFill(MUTED);
+            g.setFont(Font.font("System", 12));
+            g.fillText("none yet", mx, my);
+        } else {
+            for (int i = 0; i < p.mechanisms.size(); i++) {
+                RobotProfile.Mechanism m = p.mechanisms.get(i);
+                if (m == null) continue;
+                boolean hl = ("mech:" + i).equals(highlight);
+                g.setFill(hl ? HIGHLIGHT.deriveColor(0, 1, 1, 0.25) : Color.web("#1b2640"));
+                g.fillRoundRect(mx, my, mechPanel - 20, 44, 10, 10);
+                if (hl) { g.setStroke(HIGHLIGHT); g.setLineWidth(2); g.strokeRoundRect(mx, my, mechPanel - 20, 44, 10, 10); }
+                icon(g, nz(m.type), mx + 20, my + 22);
+                g.setFill(INK);
+                g.setFont(Font.font("System", FontWeight.BOLD, 13));
+                g.fillText(nz(m.name).isEmpty() ? "(no name)" : m.name, mx + 40, my + 6);
+                g.setFill(MUTED);
+                g.setFont(Font.font("System", 11));
+                g.fillText(describe(m), mx + 40, my + 24);
+                my += 52;
+            }
+        }
+        g.setTextAlign(TextAlignment.CENTER);
+    }
+
+    private static void drawWheel(GraphicsContext g, String key, double x, double y, double w, double h,
+                                  boolean backslash, RobotProfile p, String highlight, boolean labelLeft) {
+        boolean hl = key.equals(highlight);
+        g.setFill(WHEEL);
+        g.fillRoundRect(x, y, w, h, 6, 6);
+        g.setStroke(hl ? HIGHLIGHT : Color.BLACK);
+        g.setLineWidth(hl ? 3 : 1.5);
+        g.strokeRoundRect(x, y, w, h, 6, 6);
+        // rollers as seen from above: together they form an X
+        g.save();
+        g.beginPath();
+        g.rect(x + 2, y + 2, w - 4, h - 4);
+        g.clip();
+        g.setStroke(Color.web("#8a96ad"));
+        g.setLineWidth(2);
+        for (double t = -w; t < h + w; t += h / 6) {
+            if (backslash) g.strokeLine(x, y + t, x + w, y + t + w);
+            else g.strokeLine(x, y + t + w, x + w, y + t);
+        }
+        g.restore();
+
+        Map<String, String> motors = p.drivetrain.motors;
+        String name = motors == null ? null : motors.get(key);
+        g.setFont(Font.font("System", FontWeight.BOLD, 13));
+        g.setTextBaseline(VPos.CENTER);
+        g.setTextAlign(labelLeft ? TextAlignment.RIGHT : TextAlignment.LEFT);
+        double lx = labelLeft ? x - 10 : x + w + 10;
+        g.setFill(hl ? HIGHLIGHT : (name == null || name.isBlank() ? Color.web("#f05bb5") : INK));
+        g.fillText(name == null || name.isBlank() ? "(no name)" : "\"" + name + "\"", lx, y + h / 2 - 8);
+        g.setFill(MUTED);
+        g.setFont(Font.font("System", 11));
+        g.fillText(key, lx, y + h / 2 + 9);
+        g.setTextAlign(TextAlignment.CENTER);
+    }
+
+    private static void arrow(GraphicsContext g, double x1, double y1, double x2, double y2, Color c, String label) {
+        g.setStroke(Color.web("#111a2e"));   // dark outline keeps the arrow visible on any chassis color
+        g.setLineWidth(5);
+        g.strokeLine(x1, y1, x2, y2);
+        g.setStroke(c);
+        g.setFill(c);
+        g.setLineWidth(2.5);
+        g.strokeLine(x1, y1, x2, y2);
+        double a = Math.atan2(y2 - y1, x2 - x1);
+        double s = 9;
+        g.fillPolygon(new double[]{x2, x2 - s * Math.cos(a - 0.45), x2 - s * Math.cos(a + 0.45)},
+                new double[]{y2, y2 - s * Math.sin(a - 0.45), y2 - s * Math.sin(a + 0.45)}, 3);
+        g.setFont(Font.font("System", FontWeight.BOLD, 12));
+        g.setTextBaseline(VPos.CENTER);
+        g.fillText(label, x2 + 12 * Math.cos(a), y2 + 12 * Math.sin(a));
+    }
+
+    private static void icon(GraphicsContext g, String type, double x, double y) {
+        g.setLineWidth(2);
+        switch (type) {
+            case "motor" -> {
+                g.setFill(Color.web("#ff8a3d"));
+                g.fillOval(x - 11, y - 11, 22, 22);
+                g.setFill(BACKGROUND);
+                g.setFont(Font.font("System", FontWeight.BOLD, 11));
+                g.setTextAlign(TextAlignment.CENTER);
+                g.setTextBaseline(VPos.CENTER);
+                g.fillText("M", x, y);
+                g.setTextAlign(TextAlignment.LEFT);
+                g.setTextBaseline(VPos.TOP);
+            }
+            case "servo" -> {
+                g.setFill(Color.web("#3ddc97"));
+                g.fillRoundRect(x - 10, y - 8, 20, 16, 4, 4);
+                g.setStroke(BACKGROUND);
+                g.strokeLine(x, y, x + 7, y - 5);
+            }
+            case "crservo" -> {
+                g.setStroke(Color.web("#ffd23f"));
+                g.strokeArc(x - 10, y - 10, 20, 20, 30, 300, javafx.scene.shape.ArcType.OPEN);
+                g.setFill(Color.web("#ffd23f"));
+                g.fillPolygon(new double[]{x + 9, x + 13, x + 4}, new double[]{y - 9, y - 1, y - 3}, 3);
+            }
+            default -> {
+                g.setFill(Color.web("#f05bb5"));
+                g.fillOval(x - 6, y - 6, 12, 12);
+            }
+        }
+    }
+
+    static String describe(RobotProfile.Mechanism m) {
+        return switch (nz(m.type)) {
+            case "motor" -> {
+                try {
+                    MotorInfo info = MotorInfo.of(m.motorType);
+                    yield String.format("motor · %.0f RPM · %s ticks/rev", info.simMaxRpm(), trim(info.ticksPerRev()));
+                } catch (RuntimeException e) {
+                    yield "motor · pick a motor model";
+                }
+            }
+            case "servo" -> "servo · holds a position 0..1";
+            case "crservo" -> "CR servo · spins, "
+                    + (m.maxDegreesPerSecond == null ? 360 : Math.round(m.maxDegreesPerSecond)) + " °/s max";
+            default -> "unknown type";
+        };
+    }
+
+    private static String trim(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
+    }
+
+    private static Color safeColor(String c) {
+        try {
+            return Color.web(c);
+        } catch (RuntimeException e) {
+            return Color.web("#ffd23f");
+        }
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+}
