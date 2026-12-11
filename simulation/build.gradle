@@ -43,7 +43,55 @@ def javafxPlatform = os.isWindows() ? 'win'
         : os.isMacOsX() ? (arm ? 'mac-aarch64' : 'mac')
         : (arm ? 'linux-aarch64' : 'linux')
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.brott.dev/' }               // FTC Dashboard
+    maven { url = 'https://mymaven.bylazar.com/releases' }  // Panels
+}
+
+// ---- Dashboards: FTC Dashboard and Panels, run on this computer ---------------------------------
+// Same versions as the robot (see the season's build.dependencies.gradle). Override with
+// -Plab.dashboardVersion / -Plab.panelsVersion if the season moves on.
+def dashboardVersion = findProperty('lab.dashboardVersion') ?: '0.6.0'
+def panelsVersion = findProperty('lab.panelsVersion') ?: '1.0.20'
+configurations {
+    // Robot libraries come as Android packages (.aar). We keep their Java code and web pages and
+    // leave out the Android-only parts; src/dashboard-compat stands in for what they expect.
+    dashboardLibs {
+        canBeConsumed = false
+        attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME)) }
+        exclude group: 'androidx.appcompat'
+        exclude group: 'androidx.core'
+        exclude group: 'androidx.annotation'
+        exclude group: 'org.firstinspires.ftc'
+        exclude group: 'dev.frozenmilk.sinister'
+        exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-coroutines-android'
+    }
+}
+def dashboardsDir = layout.buildDirectory.dir('dashboards')
+tasks.register('unpackDashboards') {
+    group = 'lab'
+    description = 'Unpacks FTC Dashboard and Panels (code and web pages) for the desktop simulator.'
+    def libs = configurations.dashboardLibs
+    inputs.files(libs)
+    outputs.dir(dashboardsDir)
+    doLast {
+        def out = dashboardsDir.get().asFile
+        project.delete(out)
+        libs.resolvedConfiguration.resolvedArtifacts.each { a ->
+            def f = a.file
+            if (a.extension == 'aar') {
+                // The dashboard's own Android class is replaced by src/dashboard-compat; keep only its web page.
+                if (a.moduleVersion.id.group != 'com.acmerobotics.dashboard') {
+                    project.copy { from(project.zipTree(f)) { include 'classes.jar' }; into new File(out, 'jars'); rename { "${a.name}-${a.moduleVersion.id.version}.jar" } }
+                }
+                project.copy { from(project.zipTree(f)) { include 'assets/**'; eachFile { it.path = it.path - 'assets/' }; includeEmptyDirs = false }; into new File(out, 'assets') }
+            } else {
+                project.copy { from f; into new File(out, 'jars') }
+            }
+        }
+    }
+}
 
 dependencies {
     ['base', 'graphics', 'controls', 'fxml'].each {
@@ -51,6 +99,13 @@ dependencies {
     }
     // Upstream ships its libraries as jars. Use them as-is so we match upstream exactly.
     implementation fileTree(dir: "$vr/lib", include: '*.jar', exclude: '*-sources.jar')
+    // FTC Dashboard and Panels (unpacked by unpackDashboards; see src/dashboard-compat)
+    dashboardLibs("com.acmerobotics.dashboard:dashboard:$dashboardVersion") { transitive = false }  // web page only
+    dashboardLibs "com.bylazar:fullpanels:$panelsVersion"
+    dashboardLibs 'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.1'  // desktop half of the coroutines-android we leave out
+    implementation "com.acmerobotics.dashboard:core:$dashboardVersion"
+    implementation 'org.nanohttpd:nanohttpd-websocket:2.3.1'
+    implementation files({ fileTree(dashboardsDir.get().dir('jars')) }).builtBy('unpackDashboards')
     // Robot profiles (robot-profiles/<bot>.json)
     implementation 'com.google.code.gson:gson:2.13.2'
 
@@ -59,14 +114,25 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    // DashboardLibrariesTest reads the unpacked Panels jars from here
+    systemProperty 'lab.dashboards.jars', dashboardsDir.get().dir('jars').asFile.absolutePath
+}
 
 sourceSets {
     main {
         java {
             // sdk-compat: stand-ins for FTC SDK classes virtual_robot lacks (see src/sdk-compat/README.md)
-            srcDirs = ["$vr/Controller/src", 'src/sdk-compat/java', teamCodeDir, 'src/main/java']
+            // dashboard-compat: what FTC Dashboard and Panels expect from Android (see src/dashboard-compat/README.md)
+            srcDirs = ["$vr/Controller/src", 'src/sdk-compat/java', 'src/dashboard-compat/java', teamCodeDir, 'src/main/java']
             labTeamCodeExcludes.keySet().each { exclude it }
+            // virtual_robot files replaced by src/dashboard-compat (FTC Dashboard's real engine comes from its core library)
+            def upstreamSrc = file("$vr/Controller/src").toPath()
+            def replaced = ['android/content/Context.java', 'android/util/Log.java',
+                            'com/acmerobotics/dashboard/FtcDashboard.java', 'com/acmerobotics/dashboard/config/Config.java',
+                            'com/acmerobotics/dashboard/telemetry/TelemetryPacket.java', 'com/acmerobotics/dashboard/canvas/']
+            exclude { e -> e.file.toPath().startsWith(upstreamSrc) && replaced.any { r -> r.endsWith('/') ? e.relativePath.pathString.startsWith(r) : e.relativePath.pathString == r } }
         }
         resources {
             // FXML, field images and CSS sit next to the Java files upstream
@@ -96,6 +162,10 @@ tasks.named('run') {
     if (profile) systemProperty 'lab.profile', profile.absolutePath
     // Place the robot where the OpMode's start pose says (pedro), or leave it where you put it (off).
     systemProperty 'lab.startPose', findProperty('lab.startPose') ?: 'pedro'
+    // FTC Dashboard and Panels web pages (unpacked by unpackDashboards). -Plab.dashboards=off skips both.
+    dependsOn 'unpackDashboards'
+    systemProperty 'lab.dashboards.assets', dashboardsDir.get().dir('assets').asFile.absolutePath
+    ['lab.dashboards', 'lab.dashboards.log'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
     // Optional: -Plab.autoInit="OpMode name" picks that OpMode and presses INIT (CI smoke tests use this).
     if (findProperty('lab.autoInit')) systemProperty 'lab.autoInit', findProperty('lab.autoInit')
 }

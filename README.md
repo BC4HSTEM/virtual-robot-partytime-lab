@@ -10,10 +10,12 @@ Each season repo (`bc4hstem-<YYYY>-<YYYY>-<game>`) includes this lab, so student
 1. Clone with submodules: `git clone --recurse-submodules https://github.com/BC4HSTEM/virtual-robot-partytime-lab.git`. In SourceTree, submodules are included automatically.
 2. Open the folder in **Android Studio** and let Gradle sync finish. The first sync downloads JDK 25 and JavaFX automatically.
 3. Pick **Simulate Robot** in the run menu, then click ▶ (run) or 🐞 (debug). Pick **Robot Workbench** to edit a robot.
+4. While it runs, open **FTC Dashboard** at http://localhost:8080/dash and **Panels** at http://localhost:8001.
 
 From a terminal: `./gradlew :Simulation:run`
 
 > 🚧 Under construction. Setup, SourceTree, branching and Workbench guides are coming.
 
 - [Robot profiles: describe your robot to the simulator](docs/robot-profiles.md)
+- [Dashboards: FTC Dashboard and Panels in the simulator](docs/dashboards.md)
 - [The PARTY engineering design process](docs/PARTY.md)

@@ -7,6 +7,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextArea;
+import org.bc4hstem.lab.dashboards.Dashboards;
 import org.bc4hstem.lab.profile.ProfileException;
 import org.bc4hstem.lab.profile.ProfileLoader;
 import javafx.stage.Stage;
@@ -18,7 +19,8 @@ import java.lang.reflect.Field;
  * Partytime lab: upstream's window, with one change: it opens on the Partytime Profile Bot instead of upstream's
  * default robot. Upstream's default ({@code Config.DEFAULT_BOT}) is a constant we can't set from
  * outside, so we pick our robot in the dropdown right after the window opens, exactly as a student
- * would. Other robots stay in the dropdown.
+ * would. Other robots stay in the dropdown. It also starts FTC Dashboard and Panels (see
+ * {@link Dashboards}).
  *
  * <p>Lives in upstream's package because upstream loads its window layout relative to this class.
  */
@@ -27,6 +29,7 @@ public class LabApplication extends VirtualRobotApplication {
     @Override
     public void start(Stage primaryStage) throws Exception {
         super.start(primaryStage);
+        Dashboards.start(getControllerHandle());
         try {
             ProfileLoader.loadSelected();   // check the profile before building a robot from it
         } catch (ProfileException e) {
