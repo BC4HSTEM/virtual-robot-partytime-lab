@@ -21,11 +21,9 @@ class DashboardLibrariesTest {
 
     @Test
     void everyPanelsClassLinks() throws IOException {
-        List<File> jars = new ArrayList<>();
-        for (String p : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            if (p.replace('\\', '/').contains("/dashboards/jars/")) jars.add(new File(p));
-        }
-        assertTrue(!jars.isEmpty(), "Panels jars are not on the test classpath (unpackDashboards didn't run?)");
+        File[] found = new File(System.getProperty("lab.dashboards.jars", "")).listFiles((d, n) -> n.endsWith(".jar"));
+        List<File> jars = found == null ? List.of() : List.of(found);
+        assertTrue(!jars.isEmpty(), "No unpacked Panels jars (did unpackDashboards run?)");
 
         List<String> problems = new ArrayList<>();
         int checked = 0;

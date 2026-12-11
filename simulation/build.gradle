@@ -114,7 +114,11 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    // DashboardLibrariesTest reads the unpacked Panels jars from here
+    systemProperty 'lab.dashboards.jars', dashboardsDir.get().dir('jars').asFile.absolutePath
+}
 
 sourceSets {
     main {
