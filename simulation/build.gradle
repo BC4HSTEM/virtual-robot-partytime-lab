@@ -56,7 +56,8 @@ dependencies {
 sourceSets {
     main {
         java {
-            srcDirs = ["$vr/Controller/src", teamCodeDir, 'src/main/java']
+            // sdk-compat: stand-ins for FTC SDK classes virtual_robot lacks (see src/sdk-compat/README.md)
+            srcDirs = ["$vr/Controller/src", 'src/sdk-compat/java', teamCodeDir, 'src/main/java']
             labTeamCodeExcludes.keySet().each { exclude it }
         }
         resources {
