@@ -104,4 +104,20 @@ class ProfileLoaderTest {
         assertTrue(e.problems().stream().anyMatch(s -> s.contains("wheelMassG")), e.getMessage());
         assertTrue(e.problems().stream().anyMatch(s -> s.startsWith("batteryVolts")), e.getMessage());
     }
+
+    @Test
+    void ballPathMustPointAtTheRightKindOfMechanism() {
+        // VALID's launcher is a plain motor and there's no "intake": both are reported
+        ProfileException e = problemsWith(VALID.replace("\"mechanisms\": [", "\"balls\": { \"gateOpenAbove\": 0.5 }, \"mechanisms\": ["));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("balls.launcher") && s.contains("needs to be a flywheel")), e.getMessage());
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("balls.intake") && s.contains("no mechanism named \"intake\"")), e.getMessage());
+    }
+
+    @Test
+    void ballPathWithMatchingMechanismsIsValid() {
+        RobotProfile p = parse(VALID.replace("{ \"type\": \"motor\", \"name\": \"launcher\"", "{ \"type\": \"flywheel\", \"name\": \"launcher\"")
+                .replace("\"mechanisms\": [", "\"balls\": { \"intake\": null, \"preload\": 3 }, \"mechanisms\": ["));
+        assertEquals(3, p.balls.preload);
+        assertEquals("windMill", p.balls.feeder);
+    }
 }

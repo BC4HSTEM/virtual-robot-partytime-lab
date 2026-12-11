@@ -14,7 +14,10 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import org.bc4hstem.lab.field.FieldFrame;
+import org.bc4hstem.lab.balls.BallSim;
+import org.bc4hstem.lab.balls.FieldSetup;
 import org.bc4hstem.lab.mechanisms.LabTelemetry;
+import org.bc4hstem.lab.mechanisms.servo.LabServo;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
 import org.bc4hstem.lab.profile.ProfileLoader;
@@ -59,6 +62,9 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
 
     private final List<DcMotorExImpl> mechanismMotors = new ArrayList<>();
     private final List<CRServoImpl> mechanismCrServos = new ArrayList<>();
+    private final List<LabServo> mechanismServos = new ArrayList<>();
+    private final Map<String, HardwareDevice> mechanismsByName = new java.util.HashMap<>();
+    private BallSim balls;
 
     @FXML private Rectangle chassis;
     @FXML private Text badge;
@@ -82,6 +88,29 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         RobotProfile p = profile();
         if (chassis != null && p.color != null) chassis.setFill(Color.web(p.color));
         if (badge != null) badge.setText(p.name.substring(0, 1).toUpperCase());
+        balls = createBalls(p);
+        Platform.runLater(this::updateDisplay);   // show the field balls before INIT
+    }
+
+    /** Game pieces: field balls from field/field.json, and the robot's ball path from its profile. */
+    private BallSim createBalls(RobotProfile p) {
+        FieldSetup field = FieldSetup.loadSelected();
+        RobotProfile.Balls cfg = p.balls;
+        java.util.function.DoubleSupplier intake = null;
+        LabServo gate = null;
+        FlywheelMotor launcher = null;
+        if (cfg != null) {
+            if (cfg.intake != null && mechanismsByName.get(cfg.intake) instanceof com.qualcomm.robotcore.hardware.DcMotorSimple m) intake = m::getPower;
+            if (cfg.gate != null && mechanismsByName.get(cfg.gate) instanceof LabServo s) gate = s;
+            if (cfg.launcher != null && mechanismsByName.get(cfg.launcher) instanceof FlywheelMotor f) launcher = f;
+        }
+        BallSim sim = new BallSim(world, field, cfg, intake, gate, launcher);
+        if (!field.balls.isEmpty() || cfg != null) {
+            System.out.printf("Partytime lab: %d %s on the field%s%n", field.balls.size(), field.ballName,
+                    cfg == null ? "; this robot's profile has no \"balls\" section, so it can only push them"
+                            : String.format(", robot holds up to %d and starts with %d", cfg.capacity, cfg.preload));
+        }
+        return sim;
     }
 
     @Override
@@ -129,7 +158,12 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
                     System.out.printf("Partytime lab: %s is a flywheel: top speed about %.0f ticks/s on %.1f V, spin-up time constant %.2f s%n",
                             m.name, flywheel.model().topTicksPerSecond(), p.batteryVoltsOrDefault(), flywheel.model().timeConstant());
                 }
-                case "servo" -> hardwareMap.put(m.name, new ServoImpl());
+                case "servo" -> {
+                    LabServo servo = new LabServo(m.rangeDegrees == null ? 270 : m.rangeDegrees,
+                            m.secondsPer60Degrees == null ? 0.14 : m.secondsPer60Degrees);
+                    mechanismServos.add(servo);
+                    hardwareMap.put(m.name, servo);
+                }
                 case "crservo" -> {
                     CRServoImpl crServo = new CRServoImpl(m.maxDegreesPerSecond == null ? 360 : m.maxDegreesPerSecond);
                     mechanismCrServos.add(crServo);
@@ -137,6 +171,12 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
                 }
                 default -> throw new IllegalStateException("validated profile has unknown mechanism type " + m.type);
             }
+        }
+        hardwareMap.setActive(true);
+        try {
+            for (RobotProfile.Mechanism m : p.mechanisms) mechanismsByName.put(m.name, hardwareMap.get(HardwareDevice.class, m.name));
+        } finally {
+            hardwareMap.setActive(false);
         }
         System.out.println("Partytime lab: hardware names on this robot: "
                 + new java.util.TreeSet<>(hardwareMap.keySet(HardwareDevice.class)));
@@ -151,14 +191,39 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
     @Override
     public synchronized void updateStateAndSensors(double millis) {
         super.updateStateAndSensors(millis);
-        for (DcMotorExImpl motor : mechanismMotors) motor.update(millis);
-        for (CRServoImpl crServo : mechanismCrServos) crServo.updatePositionDegrees(millis);
+        RobotProfile.Balls cfg = profile().balls;
+        HardwareDevice feeder = cfg == null || cfg.feeder == null ? null : mechanismsByName.get(cfg.feeder);
+        for (DcMotorExImpl motor : mechanismMotors) {
+            double ticks = motor.update(millis);
+            if (motor == feeder && balls != null) {
+                double turned = ticks / motor.MOTOR_TYPE.TICKS_PER_ROTATION * 360;
+                balls.addFeederDegrees(motor.getDirection() == com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.REVERSE ? -turned : turned);
+            }
+        }
+        for (CRServoImpl crServo : mechanismCrServos) {
+            double degrees = crServo.updatePositionDegrees(millis);
+            if (crServo == feeder && balls != null) balls.addFeederDegrees(degrees);
+        }
+        for (LabServo servo : mechanismServos) servo.update(millis);
+        if (balls != null) {
+            org.dyn4j.geometry.Vector2 v = chassisBody == null ? new org.dyn4j.geometry.Vector2() : chassisBody.getLinearVelocity();
+            balls.step(millis, x / VirtualField.PIXELS_PER_METER, y / VirtualField.PIXELS_PER_METER, headingRadians,
+                    v.x, v.y, botWidth / 2 / VirtualField.PIXELS_PER_METER);
+        }
+    }
+
+    @Override
+    public synchronized void updateDisplay() {
+        super.updateDisplay();
+        if (balls != null) balls.updateDisplay(fieldPane, VirtualField.HALF_FIELD_WIDTH + x, VirtualField.HALF_FIELD_WIDTH - y);
     }
 
     @Override
     public void powerDownAndReset() {
         super.powerDownAndReset();
         for (DcMotorExImpl motor : mechanismMotors) motor.stopAndReset();
+        for (LabServo servo : mechanismServos) servo.reset();
+        if (balls != null) balls.resetAtNextStep();   // where the balls ended stays visible until the next INIT
     }
 
     // ---- Snap to start pose ----------------------------------------------------------------------

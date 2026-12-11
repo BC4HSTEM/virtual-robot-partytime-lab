@@ -4,10 +4,11 @@ The simulator stands in for your robot's mechanisms so the same TeamCode runs on
 
 | Mechanism | Status |
 |---|---|
-| Launcher flywheel | ✅ physical model (this page) |
-| Pusher (servo) | next |
-| Feeder / windmill (CR servo) | planned |
-| Intake | planned |
+| Launcher flywheel | ✅ physical model: spin-up, top speed, battery, shots |
+| Pusher and other servos | ✅ take time to move, like real servos |
+| Game pieces | ✅ on the field, picked up by the intake, fed by the feeder through the gate, launched and flying |
+| Feeder / windmill (CR servo) | ✅ feeds one piece per slot. Spins at a fixed top speed (no load model yet) |
+| Intake | ✅ picks up a piece that touches it. Motor load and jams come later |
 | Turret | planned |
 
 ## Flywheel
@@ -69,6 +70,73 @@ The model uses the motor maker's spec sheet: free speed, stall torque, stall cur
 
 ### Limits (for now)
 
-- Shots happen in the Workbench plot only. In the simulator, the feeder model will push balls into the flywheel; until then the wheel just spins.
 - Ball exit speed is an estimate: half the rim speed, typical for one wheel and a hood.
 - Not modeled: battery sag under load, the hub's speed-measurement window, two-motor launchers.
+
+## Servos (the pusher)
+
+On a real robot, `servo.setPosition(0.86)` starts a move that takes time. `getPosition()` returns 0.86 straight away, because it reports what you *asked for*, not where the servo is. The simulator now works the same way. Each servo moves at its spec-sheet speed, so code that moves a servo and immediately relies on it will misbehave in the simulator too, just as on the robot.
+
+| Field (on a `servo` mechanism) | Meaning | Default |
+|---|---|---|
+| `rangeDegrees` | Degrees between position 0 and 1 | 270 (REV Smart Servo). goBILDA 2000 series: 300 |
+| `secondsPer60Degrees` | Spec-sheet speed | 0.14 |
+
+The Workbench shows how long a full 0 → 1 sweep takes (0.63 s with the defaults).
+
+## Game pieces
+
+![Simulator with pollen on the field and two in the air](assets/sim-balls.png)
+
+Pieces live in two files:
+
+- **`field/field.json`** in the season repo: what a piece is, and where pieces start. It's the same for every robot. Positions are Pedro inches.
+  ```json
+  { "$schema": "../lab/profiles/field.schema.json",
+    "game": "BioBuzz 2026-2027", "ballName": "pollen", "ballDiameterIn": 5, "ballMassG": 75, "ballColor": "#f6c945",
+    "balls": [ { "x": 18, "y": 36 }, { "x": 23.5, "y": 36 } ] }
+  ```
+- **The robot's profile, `"balls"` section**: how pieces move through *this* robot. Edit it in the Workbench under **Game pieces**.
+
+![Workbench game pieces section](assets/workbench-balls.png)
+
+| Field | Meaning | Default |
+|---|---|---|
+| `capacity`, `preload` | Most pieces it holds; pieces loaded at every INIT | 4, 4 |
+| `intake`, `intakeSide`, `intakeWidthIn` | Motor that picks pieces up (positive power = in, negative spits one out), which side, how wide | `intake`, front, 12 |
+| `feeder`, `degreesPerBall` | CR servo or motor that moves pieces to the launcher; one piece per this many degrees turned forward (360 ÷ slots) | `windMill`, 90 |
+| `gate`, `gateOpenAbove` / `gateOpenBelow` | Servo that must be open, using its *real* (lagging) position; `null` for no gate | `pusher`, above 0.5 |
+| `launcher`, `launchSide`, `launchAngleDeg`, `launchHeightIn` | Flywheel that launches; which side; hood angle; height pieces leave from | `launcher`, front, 45°, 12 in |
+
+What happens in the simulator:
+
+1. **INIT** puts every piece back at its start spot and loads `preload` pieces into the robot. The label above the robot shows how many it holds, e.g. `pollen 4/4`.
+2. **Driving** pushes pieces around; they're physics bodies.
+3. **Intake** power above 0.2 picks up a piece touching the intake side, if there's room. Negative power spits one out every 0.4 s.
+4. **Feeder**: every `degreesPerBall` it turns forward, one piece goes to the launcher, if the gate is open. With the gate shut the next piece waits, and the console says so once.
+5. **Launch**: the piece takes energy from the flywheel (the speed dip you see in the plot) and leaves at the flywheel's exit speed. It carries the robot's own motion too.
+6. **Flight**: gravity and air drag. A piece in the air is drawn bigger the higher it is, over its shadow. When it lands it's a field piece again.
+
+The console tells the story:
+```
+Partytime lab: 18 pollen on the field, robot holds up to 4 and starts with 4
+Partytime lab: launcher shot: 1151 → 888 ticks/s (-23%), ball leaves at about 4.8 m/s
+Partytime lab: launcher back to 1150 ticks/s 0.24 s after the shot
+Partytime lab: pollen landed at (86, 32) Pedro in: 90 in away, 0.73 s in the air, highest 33 in
+```
+FTC Dashboard graphs also get `sim pollen held` and `sim pollen shots`.
+
+The Workbench flywheel plot also says how far a shot flies at the target speed, using the robot's launch angle and height.
+
+### Try this
+
+1. Blue Auto 1 feeds a piece every 0.25 s (the windmill turns 90° in a quarter second). The flywheel needs 0.24 s to recover, so each shot leaves a little slow. What happens if you set the windmill's `onPower` to 0.5 in FTC Dashboard?
+2. In TeleOp, press D-pad down (pusher down = gate shut) and turn the feeder on. Nothing shoots. Press D-pad up and watch how long the servo takes before the first piece goes.
+3. Change `launchAngleDeg` in the Workbench and watch the "lands about … in away" line.
+
+### Limits (for now)
+
+- **Practice layout.** The season's `field/field.json` doesn't have the official BioBuzz positions yet. Put the real ones in from the game manual.
+- No goals or scoring yet: pieces land on the floor, and the console tells you where.
+- Pieces fly over walls and robots, and land as field pieces only inside the field.
+- The intake doesn't slow down under load and never jams.

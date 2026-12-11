@@ -94,6 +94,15 @@ public class WorkbenchApp extends Application {
     private final Label motorFacts = new Label();
     private final TextField batteryField = new TextField();
 
+    // game pieces (profile "balls")
+    private final javafx.scene.control.CheckBox ballsOn = new javafx.scene.control.CheckBox("This robot picks up and launches game pieces");
+    private final GridPane ballsGrid = new GridPane();
+    private final TextField ballsCapacity = new TextField(), ballsPreload = new TextField(), ballsPerDeg = new TextField(),
+            ballsAngle = new TextField(), ballsHeight = new TextField(), ballsIntakeWidth = new TextField(), ballsGateAt = new TextField();
+    private final ComboBox<String> ballsIntake = new ComboBox<>(), ballsFeeder = new ComboBox<>(), ballsGate = new ComboBox<>(),
+            ballsLauncher = new ComboBox<>(), ballsIntakeSide = new ComboBox<>(), ballsLaunchSide = new ComboBox<>(), ballsGateWay = new ComboBox<>();
+    private static final String NONE = "(none)";
+
     private final Canvas plot = new Canvas(700, 240);
     private final TextField plotTarget = new TextField();
     private final Label plotFacts = new Label();
@@ -102,6 +111,7 @@ public class WorkbenchApp extends Application {
     private double hoverX = -1;
 
     private final Canvas canvas = new Canvas(700, 560);
+    private ScrollPane formScroll;
     private final ListView<String> problems = new ListView<>();
     private final ListView<String> codeNames = new ListView<>();
     private Map<String, Set<String>> codeUses = Map.of();
@@ -130,6 +140,8 @@ public class WorkbenchApp extends Application {
             String focus = System.getProperty("lab.workbench.highlight");
             Platform.runLater(() -> {
                 if (focus != null) { highlight = focus; redraw(); }
+                String scrollTo = System.getProperty("lab.workbench.scroll");   // 0 = top of the form, 1 = bottom
+                if (scrollTo != null) formScroll.setVvalue(Double.parseDouble(scrollTo));
                 Platform.runLater(() -> { saveSnapshot(Path.of(snapshot)); Platform.exit(); });
             });
         }
@@ -209,7 +221,11 @@ public class WorkbenchApp extends Application {
         g.add(mechanismRows, 0, r++, 2, 1);
         Button add = new Button("+ Add mechanism");
         add.setOnAction(e -> { addRow(new RobotProfile.Mechanism()); onEdit(); });
-        g.add(add, 0, r, 2, 1);
+        g.add(add, 0, r++, 2, 1);
+
+        g.add(heading("Game pieces"), 0, r++, 2, 1);
+        g.add(ballsOn, 0, r++, 2, 1);
+        g.add(ballsForm(), 0, r, 2, 1);
 
         ChangeListener<Object> edit = (o, a, b) -> onEdit();
         nameField.textProperty().addListener(edit);
@@ -220,11 +236,105 @@ public class WorkbenchApp extends Application {
         localizerType.valueProperty().addListener(edit);
         localizerName.textProperty().addListener(edit);
         batteryField.textProperty().addListener(edit);
+        ballsOn.selectedProperty().addListener(edit);
+        for (TextField f : List.of(ballsCapacity, ballsPreload, ballsPerDeg, ballsAngle, ballsHeight, ballsIntakeWidth, ballsGateAt)) f.textProperty().addListener(edit);
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsIntakeSide, ballsLaunchSide, ballsGateWay)) c.valueProperty().addListener(edit);
 
         ScrollPane scroll = new ScrollPane(g);
+        formScroll = scroll;
         scroll.setFitToWidth(true);
         scroll.setPrefWidth(370);
         return scroll;
+    }
+
+    private Node ballsForm() {
+        ballsGrid.setHgap(6);
+        ballsGrid.setVgap(5);
+        for (TextField f : List.of(ballsCapacity, ballsPreload, ballsPerDeg, ballsAngle, ballsHeight, ballsIntakeWidth, ballsGateAt)) f.setPrefWidth(60);
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher)) c.setPrefWidth(100);
+        for (ComboBox<String> c : List.of(ballsIntakeSide, ballsLaunchSide)) c.setPrefWidth(78);
+        ballsGateWay.setPrefWidth(82);
+        ballsGrid.getColumnConstraints().addAll(new javafx.scene.layout.ColumnConstraints(52), new javafx.scene.layout.ColumnConstraints(100),
+                new javafx.scene.layout.ColumnConstraints(82), new javafx.scene.layout.ColumnConstraints(78));
+        ballsIntakeSide.getItems().setAll(ProfileLoader.SIDES);
+        ballsLaunchSide.getItems().setAll(ProfileLoader.SIDES);
+        ballsGateWay.getItems().setAll("above", "below");
+        int r = 0;
+        ballsGrid.addRow(r++, small("Holds"), ballsCapacity, small("Starts with"), ballsPreload);
+        ballsGrid.addRow(r++, small("Intake"), ballsIntake, small("on the"), ballsIntakeSide);
+        ballsGrid.addRow(r++, small("Width in"), ballsIntakeWidth);
+        ballsGrid.addRow(r++, small("Feeder"), ballsFeeder, small("°/ball"), ballsPerDeg);
+        ballsGrid.addRow(r++, small("Gate"), ballsGate, ballsGateWay, ballsGateAt);
+        ballsGateAt.setPrefWidth(60);
+        ballsGateWay.setTooltip(new Tooltip("Open when the servo is above (or below) this position."));
+        ballsGrid.addRow(r++, small("Launcher"), ballsLauncher, small("out the"), ballsLaunchSide);
+        ballsGrid.addRow(r, small("Angle °"), ballsAngle, small("Height in"), ballsHeight);
+        ballsIntakeWidth.setTooltip(new Tooltip("Width of the intake opening, inches."));
+        ballsIntake.setTooltip(new Tooltip("Motor that picks game pieces up. Positive power pulls them in."));
+        ballsFeeder.setTooltip(new Tooltip("Moves pieces to the launcher, one per \"°/ball\" of forward turning (360 ÷ slots)."));
+        ballsGate.setTooltip(new Tooltip("Servo that must be open for pieces to reach the launcher. Its real position lags the command."));
+        ballsAngle.setTooltip(new Tooltip("Launch angle above the floor, set by the hood."));
+        ballsCapacity.setTooltip(new Tooltip("Most game pieces the robot can hold."));
+        ballsPreload.setTooltip(new Tooltip("Loaded at every INIT."));
+        return ballsGrid;
+    }
+
+    private void fillBallsForm(RobotProfile p) {
+        RobotProfile.Balls b = p.balls == null ? new RobotProfile.Balls() : p.balls;
+        ballsOn.setSelected(p.balls != null);
+        refreshBallChoices();
+        ballsCapacity.setText(String.valueOf(b.capacity));
+        ballsPreload.setText(String.valueOf(b.preload));
+        ballsIntake.setValue(b.intake == null ? NONE : b.intake);
+        ballsIntakeSide.setValue(b.intakeSide);
+        ballsIntakeWidth.setText(num(b.intakeWidthIn));
+        ballsFeeder.setValue(b.feeder == null ? NONE : b.feeder);
+        ballsPerDeg.setText(num(b.degreesPerBall));
+        ballsGate.setValue(b.gate == null ? NONE : b.gate);
+        ballsGateWay.setValue(b.gateOpenBelow != null ? "below" : "above");
+        ballsGateAt.setText(num(b.gateOpenBelow != null ? b.gateOpenBelow : b.gateOpenAbove == null ? 0.5 : b.gateOpenAbove));
+        ballsLauncher.setValue(b.launcher == null ? NONE : b.launcher);
+        ballsLaunchSide.setValue(b.launchSide);
+        ballsAngle.setText(num(b.launchAngleDeg));
+        ballsHeight.setText(num(b.launchHeightIn));
+    }
+
+    /** The mechanism pickers list the robot's current mechanism names. */
+    private void refreshBallChoices() {
+        List<String> names = new ArrayList<>();
+        names.add(NONE);
+        for (MechanismRow row : rows) { String n = row.name.getText().trim(); if (!n.isEmpty()) names.add(n); }
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher)) {
+            String keep = c.getValue();
+            if (!c.getItems().equals(names)) c.getItems().setAll(names);
+            if (keep != null && !names.contains(keep)) c.getItems().add(keep);   // still shown, and the checks explain
+            c.setValue(keep);
+        }
+    }
+
+    private RobotProfile.Balls readBalls() {
+        if (!ballsOn.isSelected()) return null;
+        RobotProfile.Balls b = new RobotProfile.Balls();
+        b.capacity = (int) Math.round(parse(ballsCapacity));
+        b.preload = (int) Math.round(parse(ballsPreload));
+        b.intake = pick(ballsIntake);
+        b.intakeSide = ballsIntakeSide.getValue();
+        b.intakeWidthIn = parse(ballsIntakeWidth);
+        b.feeder = pick(ballsFeeder);
+        b.degreesPerBall = parse(ballsPerDeg);
+        b.gate = pick(ballsGate);
+        boolean below = "below".equals(ballsGateWay.getValue());
+        b.gateOpenAbove = b.gate == null || below ? null : parse(ballsGateAt);
+        b.gateOpenBelow = b.gate == null || !below ? null : parse(ballsGateAt);
+        b.launcher = pick(ballsLauncher);
+        b.launchSide = ballsLaunchSide.getValue();
+        b.launchAngleDeg = parse(ballsAngle);
+        b.launchHeightIn = parse(ballsHeight);
+        return b;
+    }
+
+    private static String pick(ComboBox<String> c) {
+        return c.getValue() == null || NONE.equals(c.getValue()) ? null : c.getValue();
     }
 
     private Node diagramPane() {
@@ -378,6 +488,7 @@ public class WorkbenchApp extends Application {
             rows.clear();
             mechanismRows.getChildren().clear();
             for (RobotProfile.Mechanism m : p.mechanisms) addRow(m);
+            fillBallsForm(p);
         } finally {
             loading = false;
         }
@@ -447,6 +558,9 @@ public class WorkbenchApp extends Application {
         current.localizer.name = "pinpoint".equals(localizerType.getValue()) ? localizerName.getText().trim() : null;
         localizerName.setDisable(!"pinpoint".equals(localizerType.getValue()));
         current.mechanisms = new ArrayList<>(rows.stream().map(MechanismRow::read).toList());
+        refreshBallChoices();
+        ballsGrid.setDisable(!ballsOn.isSelected());
+        current.balls = readBalls();
         String volts = batteryField.getText().trim();
         try { current.batteryVolts = volts.isEmpty() ? null : Double.parseDouble(volts); }
         catch (NumberFormatException e) { current.batteryVolts = -1.0; }   // reported by the checks
@@ -489,7 +603,7 @@ public class WorkbenchApp extends Application {
                 try { target = Double.parseDouble(plotTarget.getText().trim()); } catch (NumberFormatException e) { target = -1; }
                 if (target <= 0 || target > 100_000) plotFacts.setText("Type a target speed above 0, in ticks per second.");
                 else {
-                    plotRun = FlywheelPlot.simulate(fly, current.batteryVoltsOrDefault(), target);
+                    plotRun = FlywheelPlot.simulate(fly, current.batteryVoltsOrDefault(), target, current.balls);
                     plotFacts.setText(plotRun.facts());
                 }
             }
@@ -564,6 +678,9 @@ public class WorkbenchApp extends Application {
         final ComboBox<String> motor = new ComboBox<>();
         final TextField speed = new TextField();
         final TextField gear = new TextField(), diameter = new TextField(), mass = new TextField(), ball = new TextField();
+        final TextField servoRange = new TextField(), servoSpeed = new TextField();
+        final Label servoFacts = new Label();
+        final VBox servoBox;
         final GridPane flywheelBox = new GridPane();
         final RobotProfile.Mechanism original;
         final VBox box;
@@ -590,11 +707,20 @@ public class WorkbenchApp extends Application {
             mass.setTooltip(new Tooltip("Everything that spins with the wheel: wheels, hubs, shaft, added weight.\nHeavier = slower spin-up but a smaller dip per shot."));
             ball.setTooltip(new Tooltip("Mass of one game piece."));
             for (TextField f : List.of(gear, diameter, mass, ball)) f.setPrefWidth(62);
+            servoRange.setText(num(m.rangeDegrees == null ? 270 : m.rangeDegrees));
+            servoSpeed.setText(num(m.secondsPer60Degrees == null ? 0.14 : m.secondsPer60Degrees));
+            servoRange.setPrefWidth(62); servoSpeed.setPrefWidth(62);
+            servoRange.setTooltip(new Tooltip("Degrees between position 0 and 1. REV Smart Servo: 270. goBILDA 2000: 300."));
+            servoSpeed.setTooltip(new Tooltip("From the spec sheet: seconds to turn 60°. Smaller is faster."));
+            servoFacts.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+            servoFacts.setWrapText(true);
+            servoFacts.setMaxWidth(320);
+            servoBox = new VBox(2, new HBox(6, small("Range °"), servoRange, small("s per 60°"), servoSpeed), servoFacts);
             Button remove = new Button("✕");
             remove.setTooltip(new Tooltip("Remove this mechanism"));
             HBox top = new HBox(6, type, name, remove);
             HBox.setHgrow(name, Priority.ALWAYS);
-            box = new VBox(4, top, motor, flywheelBox, speed);
+            box = new VBox(4, top, motor, flywheelBox, servoBox, speed);
             box.setPadding(new Insets(6));
             box.setStyle("-fx-background-color: #f4f6fa; -fx-background-radius: 6;");
             ChangeListener<Object> edit = (o, a, b) -> { syncVisibility(); onEdit(); };
@@ -602,7 +728,7 @@ public class WorkbenchApp extends Application {
             name.textProperty().addListener(edit);
             motor.valueProperty().addListener(edit);
             speed.textProperty().addListener(edit);
-            for (TextField f : List.of(gear, diameter, mass, ball)) f.textProperty().addListener(edit);
+            for (TextField f : List.of(gear, diameter, mass, ball, servoRange, servoSpeed)) f.textProperty().addListener(edit);
             remove.setOnAction(e -> { rows.remove(this); mechanismRows.getChildren().remove(box); onEdit(); });
             for (Node n : List.of(type, name, motor, speed, gear, diameter, mass, ball)) {
                 n.focusedProperty().addListener((o, was, is) -> {
@@ -618,6 +744,8 @@ public class WorkbenchApp extends Application {
             boolean isFly = "flywheel".equals(type.getValue());
             boolean isMotor = "motor".equals(type.getValue()) || isFly;
             flywheelBox.setVisible(isFly); flywheelBox.setManaged(isFly);
+            boolean isServo = "servo".equals(type.getValue());
+            servoBox.setVisible(isServo); servoBox.setManaged(isServo);
             boolean isCr = "crservo".equals(type.getValue());
             motor.setVisible(isMotor); motor.setManaged(isMotor);
             speed.setVisible(isCr); speed.setManaged(isCr);
@@ -629,6 +757,13 @@ public class WorkbenchApp extends Application {
             m.name = name.getText().trim();
             m.notes = original.notes;
             if ("motor".equals(m.type) || "flywheel".equals(m.type)) m.motorType = motor.getValue();
+            if ("servo".equals(m.type)) {
+                m.rangeDegrees = parse(servoRange);
+                m.secondsPer60Degrees = parse(servoSpeed);
+                servoFacts.setText(m.rangeDegrees > 0 && m.secondsPer60Degrees > 0
+                        ? String.format("Full 0 → 1 sweep takes %.2f s. getPosition() returns the command, not where it is.",
+                                m.rangeDegrees / 60 * m.secondsPer60Degrees) : "");
+            }
             if ("flywheel".equals(m.type)) {
                 m.flywheel = new RobotProfile.Flywheel();
                 m.flywheel.gearRatio = parse(gear);

@@ -36,6 +36,27 @@
         "name": { "type": "string", "description": "Hardware name of the Pinpoint, e.g. odo" }
       }
     },
+    "balls": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How game pieces move through the robot: intake, feeder, gate, launcher. Each name is one of this profile's mechanisms; null if the robot has none",
+      "properties": {
+        "capacity": { "type": "integer", "minimum": 1, "maximum": 20, "default": 4 },
+        "preload": { "type": "integer", "minimum": 0, "maximum": 20, "default": 4, "description": "Loaded at every INIT" },
+        "intake": { "type": ["string", "null"], "default": "intake", "description": "Motor; positive power pulls pieces in" },
+        "intakeSide": { "$ref": "#/$defs/side" },
+        "intakeWidthIn": { "type": "number", "exclusiveMinimum": 0, "maximum": 18, "default": 12 },
+        "feeder": { "type": ["string", "null"], "default": "windMill", "description": "CR servo or motor; positive power feeds" },
+        "degreesPerBall": { "type": "number", "exclusiveMinimum": 0, "maximum": 3600, "default": 90, "description": "Feeder turn per piece: 360 / slots" },
+        "gate": { "type": ["string", "null"], "default": "pusher", "description": "Servo that must be open for pieces to reach the launcher" },
+        "gateOpenAbove": { "type": ["number", "null"], "default": 0.5 },
+        "gateOpenBelow": { "type": ["number", "null"] },
+        "launcher": { "type": ["string", "null"], "default": "launcher", "description": "A flywheel mechanism" },
+        "launchSide": { "$ref": "#/$defs/side" },
+        "launchAngleDeg": { "type": "number", "minimum": 0, "maximum": 90, "default": 45 },
+        "launchHeightIn": { "type": "number", "minimum": 0, "maximum": 48, "default": 12 }
+      }
+    },
     "batteryVolts": { "type": "number", "minimum": 9, "maximum": 14.5, "default": 12.5, "description": "Battery voltage for the simulator: fresh about 13, tired 12 or less. Lower means a lower top speed" },
     "mechanisms": {
       "type": "array",
@@ -47,6 +68,8 @@
           "name": { "type": "string", "description": "Hardware name, e.g. launcher" },
           "motorType": { "$ref": "#/$defs/motorType" },
           "maxDegreesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
+          "rangeDegrees": { "type": "number", "exclusiveMinimum": 0, "maximum": 3600, "default": 270, "description": "Servos: degrees between position 0 and 1" },
+          "secondsPer60Degrees": { "type": "number", "exclusiveMinimum": 0, "maximum": 5, "default": 0.14, "description": "Servos: spec-sheet speed, seconds per 60 degrees" },
           "flywheel": {
             "type": "object",
             "additionalProperties": false,
@@ -64,6 +87,7 @@
     }
   },
   "$defs": {
+    "side": { "enum": ["front", "back", "left", "right"], "default": "front" },
     "motorType": {
       "enum": ["Neverest40", "Neverest20", "NeverestOrbital20", "Neverest60", "Gobilda192", "Gobilda137", "RevUltraPlanetaryOneToOne"],
       "description": "Simulator motor model. Gobilda192 = goBILDA 19.2:1 (312 RPM, 537.6 ticks/rev); RevUltraPlanetaryOneToOne = 6000 RPM bare (28 ticks/rev)"

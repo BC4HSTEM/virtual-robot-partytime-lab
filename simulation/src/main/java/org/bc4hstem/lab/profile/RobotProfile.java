@@ -29,6 +29,8 @@ public final class RobotProfile {
     /** Battery voltage the simulator uses (default 12.5). A fresh battery is about 13; a tired one 12 or less. */
     public Double batteryVolts;
     public List<Mechanism> mechanisms = new ArrayList<>();
+    /** Optional: how game pieces move through this robot (intake → feeder → gate → launcher). */
+    public Balls balls;
 
     public static final double DEFAULT_BATTERY_VOLTS = 12.5;
 
@@ -61,6 +63,10 @@ public final class RobotProfile {
         public String motorType;
         /** For CR servos: top speed in degrees per second (default 360). */
         public Double maxDegreesPerSecond;
+        /** For servos: degrees between position 0 and 1 (default 270, e.g. REV Smart Servo). */
+        public Double rangeDegrees;
+        /** For servos: speed from the spec sheet, seconds per 60° (default 0.14). */
+        public Double secondsPer60Degrees;
         /** For flywheels: the wheel and gearing (defaults if left out). */
         public Flywheel flywheel;
         public String notes;
@@ -76,5 +82,44 @@ public final class RobotProfile {
         public double wheelMassG = 150;
         /** Mass of one game piece (grams), for the speed lost per shot. */
         public double ballMassG = 75;
+    }
+
+    /**
+     * How game pieces move through the robot. Each name points at one of the profile's mechanisms.
+     * Leave a name out (null) if the robot doesn't have that part.
+     */
+    public static final class Balls {
+        /** Most balls the robot can hold. */
+        public int capacity = 4;
+        /** Balls loaded at every INIT. */
+        public int preload = 4;
+
+        /** Motor that picks balls up; positive power pulls them in. */
+        public String intake = "intake";
+        /** Which side of the robot the intake is on: front, back, left or right. */
+        public String intakeSide = "front";
+        /** Width of the intake opening, inches. */
+        public double intakeWidthIn = 12;
+
+        /** CR servo (or motor) that moves balls to the launcher; positive power feeds. */
+        public String feeder = "windMill";
+        /** How far the feeder turns to deliver one ball (360 ÷ slots). */
+        public double degreesPerBall = 90;
+
+        /** Servo that must be open for balls to reach the launcher, or null for none. */
+        public String gate = "pusher";
+        /** The gate is open when the servo is above this position... */
+        public Double gateOpenAbove = 0.5;
+        /** ...or below this one (use one of the two). */
+        public Double gateOpenBelow;
+
+        /** Flywheel that launches the balls. */
+        public String launcher = "launcher";
+        /** Which way balls leave: front, back, left or right. */
+        public String launchSide = "front";
+        /** Launch angle above the floor, degrees (set by the hood). */
+        public double launchAngleDeg = 45;
+        /** Height balls leave the robot, inches. */
+        public double launchHeightIn = 12;
     }
 }
