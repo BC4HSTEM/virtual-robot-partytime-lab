@@ -1,0 +1,67 @@
+// :Simulation, the desktop (JavaFX) build of the virtual_robot simulator plus lab code plus TeamCode.
+//
+// Never depends on the Android modules. TeamCode sources are compiled a second time, here,
+// against virtual_robot's FTC SDK approximation. That keeps the two SDKs on separate classpaths.
+plugins {
+    id 'java'
+    id 'application'
+}
+
+def vr = file("$projectDir/../third_party/virtual_robot")
+
+// Where the robot code comes from:
+//  - standalone lab build: virtual_robot's own example TeamCode
+//  - inside a season repo: that repo's TeamCode (set lab.teamCodeDir in its gradle.properties)
+def teamCodeDir = findProperty('lab.teamCodeDir') ?: "$vr/TeamCode/src"
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+// ---- JavaFX: pick the native build for this computer -------------------------------------------
+def javafxVersion = '25.0.1'
+def os = org.gradle.internal.os.OperatingSystem.current()
+def arm = System.getProperty('os.arch') in ['aarch64', 'arm64']
+def javafxPlatform = os.isWindows() ? 'win'
+        : os.isMacOsX() ? (arm ? 'mac-aarch64' : 'mac')
+        : (arm ? 'linux-aarch64' : 'linux')
+
+repositories { mavenCentral() }
+
+dependencies {
+    ['base', 'graphics', 'controls', 'fxml'].each {
+        implementation "org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform"
+    }
+    // Upstream ships its libraries as jars. Use them as-is so we match upstream exactly.
+    implementation fileTree(dir: "$vr/lib", include: '*.jar', exclude: '*-sources.jar')
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ["$vr/Controller/src", teamCodeDir, 'src/main/java']
+        }
+        resources {
+            // FXML, field images and CSS sit next to the Java files upstream
+            srcDirs = ["$vr/Controller/src", 'src/main/resources']
+            exclude '**/*.java'
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-nowarn', '-Xlint:none']
+}
+
+application {
+    // Launcher does not extend javafx Application, so JavaFX works from the classpath.
+    mainClass = 'org.bc4hstem.lab.LabLauncher'
+}
+
+tasks.named('run') {
+    // Run from the simulator folder so any relative paths in upstream code still resolve.
+    workingDir = vr
+    // JavaFX and Jamepad load native libraries; JDK 25 asks us to allow that explicitly.
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}

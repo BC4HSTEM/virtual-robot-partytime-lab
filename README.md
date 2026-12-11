@@ -5,6 +5,14 @@
 The long-lived simulation and learning lab for **Partytime ^s, FTC #14169** (BC4HSTEM). It is built on [Beta8397/virtual_robot](https://github.com/Beta8397/virtual_robot).
 Each season repo (`bc4hstem-<YYYY>-<YYYY>-<game>`) includes this lab, so students can simulate, test and tune their real TeamCode in Android Studio before deploying it to the robot.
 
+## Run the simulator
+
+1. Clone with submodules: `git clone --recurse-submodules https://github.com/BC4HSTEM/virtual-robot-partytime-lab.git`. In SourceTree, submodules are included automatically.
+2. Open the folder in **Android Studio** and let Gradle sync finish. The first sync downloads JDK 25 and JavaFX automatically.
+3. Pick **Simulate Robot** in the run menu, then click ▶ (run) or 🐞 (debug).
+
+From a terminal: `./gradlew :Simulation:run`
+
 > 🚧 Under construction. Setup, SourceTree, branching and Workbench guides are coming.
 
 - [The PARTY engineering design process](docs/PARTY.md)

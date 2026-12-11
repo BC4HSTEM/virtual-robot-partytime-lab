@@ -1,0 +1,11 @@
+// virtual-robot-partytime-lab: standalone build.
+// Season repos include ':Simulation' from lab/simulation in their own settings.gradle instead.
+plugins {
+    // Downloads the desktop JDK (toolchain) automatically, so students never install one by hand.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'virtual-robot-partytime-lab'
+
+include ':Simulation'
+project(':Simulation').projectDir = file('simulation')
