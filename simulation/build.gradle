@@ -94,6 +94,10 @@ tasks.named('run') {
     // Which robot to simulate: -Plab.profile=green, else lab.defaultProfile from gradle.properties.
     def profile = labProfileFile()
     if (profile) systemProperty 'lab.profile', profile.absolutePath
+    // Place the robot where the OpMode's start pose says (pedro), or leave it where you put it (off).
+    systemProperty 'lab.startPose', findProperty('lab.startPose') ?: 'pedro'
+    // Optional: -Plab.autoInit="OpMode name" picks that OpMode and presses INIT (CI smoke tests use this).
+    if (findProperty('lab.autoInit')) systemProperty 'lab.autoInit', findProperty('lab.autoInit')
 }
 
 // ---- Robot profiles ----------------------------------------------------------------------------

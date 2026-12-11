@@ -80,6 +80,16 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 
 Mechanism physics (flywheel spin-up, feeder, intake, turret) and the Workbench editor come next.
 
+## Placing the robot
+
+- **By hand:** left-click or drag to move the robot. **Right-click** (two-finger click on a trackpad) to turn it: its front, the dark bar, faces where you clicked. Do this before INIT.
+- **Automatically, from the OpMode:** when an OpMode sets its start pose before START (Pedro: `follower.setPose(start)`), the simulator moves the robot there. The console says `placed robot at start pose x=86.1 in, y=133.5 in, heading=-90 deg`. TeleOps that don't set a pose leave the robot where you put it.
+  - Pedro field coordinates: (0, 0) is the **bottom-left corner of the screen**, x goes right, y goes up, 144 inches square. Heading 0° faces right, 90° faces up.
+  - After START, pose changes only correct the odometry. The robot doesn't jump.
+  - A reset to (0, 0, 0) (Pinpoint `resetPosAndIMU`) means "count from here", so it doesn't move the robot.
+  - Turn it off with `lab.startPose=off` in `gradle.properties`.
+- **Quick check without clicking:** `./gradlew :Simulation:run -Plab.autoInit="Blue Auto 1"` picks that OpMode and presses INIT.
+
 ## Known limits
 
 - Upstream's own names (`front_left_motor`, `pinpoint`, `imu`, ...) also exist on the Profile Bot. Don't reuse them for mechanisms.

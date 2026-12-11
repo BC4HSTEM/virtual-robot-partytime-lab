@@ -1,19 +1,32 @@
 package virtual_robot.robots.classes;
 
+import com.qualcomm.hardware.CommonOdometry;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriverInternal;
 import com.qualcomm.robotcore.hardware.CRServoImpl;
 import com.qualcomm.robotcore.hardware.DcMotorControllerImpl;
 import com.qualcomm.robotcore.hardware.DcMotorExImpl;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.ServoImpl;
 import com.qualcomm.robotcore.hardware.configuration.MotorType;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
+import org.bc4hstem.lab.field.FieldFrame;
 import org.bc4hstem.lab.profile.ProfileLoader;
 import org.bc4hstem.lab.profile.RobotProfile;
+import org.dyn4j.geometry.Transform;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import virtual_robot.controller.BotConfig;
+import virtual_robot.controller.VirtualField;
+import virtual_robot.controller.VirtualRobotController;
+import virtual_robot.util.Vel2D;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,7 +92,14 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
             for (Map.Entry<String, String> wheel : p.drivetrain.motors.entrySet()) {
                 alias(UPSTREAM_WHEEL_NAMES.get(wheel.getKey()), wheel.getValue());
             }
-            if ("pinpoint".equals(p.localizer.type)) alias("pinpoint", p.localizer.name);
+            if ("pinpoint".equals(p.localizer.type)) {
+                // Swap upstream's Pinpoint for one that can also place the robot at the OpMode's start pose.
+                HardwareDevice upstream = hardwareMap.get(HardwareDevice.class, "pinpoint");
+                hardwareMap.remove("pinpoint", upstream);
+                StartPosePinpoint pinpoint = new StartPosePinpoint(this);
+                hardwareMap.put("pinpoint", pinpoint);
+                if (!"pinpoint".equals(p.localizer.name)) hardwareMap.put(p.localizer.name, pinpoint);
+            }
         } finally {
             hardwareMap.setActive(false);
         }
@@ -125,5 +145,71 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
     public void powerDownAndReset() {
         super.powerDownAndReset();
         for (DcMotorExImpl motor : mechanismMotors) motor.stopAndReset();
+    }
+
+    // ---- Snap to start pose ----------------------------------------------------------------------
+
+    private static final FieldFrame START_FRAME = FieldFrame.selected();
+
+    /**
+     * Moves the robot on the field to the pose an OpMode gives its localizer (e.g. Pedro's
+     * {@code follower.setPose(start)}), so what you see matches where the program thinks it is.
+     * Only before START: during a match a pose update is a correction, not a teleport.
+     */
+    synchronized void snapTo(Pose2D programPose) {
+        if (START_FRAME == FieldFrame.OFF || opModeStarted()) return;
+        double[] sim = START_FRAME.toSimulator(programPose.getX(DistanceUnit.INCH), programPose.getY(DistanceUnit.INCH),
+                programPose.getHeading(AngleUnit.RADIANS));
+        x = sim[0] * VirtualField.PIXELS_PER_INCH;
+        y = sim[1] * VirtualField.PIXELS_PER_INCH;
+        headingRadians = sim[2];
+        constrainToBoundaries();
+        if (chassisBody != null) {
+            Transform t = new Transform();
+            t.rotate(headingRadians);
+            t.translate(x / VirtualField.PIXELS_PER_METER, y / VirtualField.PIXELS_PER_METER);
+            chassisBody.setTransform(t);
+            chassisBody.setLinearVelocity(0, 0);
+            chassisBody.setAngularVelocity(0);
+            chassisBody.clearAccumulatedForce();
+            chassisBody.clearAccumulatedTorque();
+        }
+        Vel2D still = new Vel2D(DistanceUnit.METER, 0, 0, UnnormalizedAngleUnit.RADIANS, 0);
+        CommonOdometry.getInstance().update(new Pose2D(DistanceUnit.METER, x / VirtualField.PIXELS_PER_METER,
+                y / VirtualField.PIXELS_PER_METER, AngleUnit.RADIANS, headingRadians), still, still);
+        Platform.runLater(this::updateDisplay);
+        System.out.printf("Partytime lab: placed robot at start pose x=%.1f in, y=%.1f in, heading=%.0f deg%n",
+                programPose.getX(DistanceUnit.INCH), programPose.getY(DistanceUnit.INCH),
+                programPose.getHeading(AngleUnit.DEGREES));
+    }
+
+    private static boolean opModeStarted() {
+        try {
+            Field f = VirtualRobotController.class.getDeclaredField("opModeStarted");
+            f.setAccessible(true);
+            return f.getBoolean(controller);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return true;   // unsure: never teleport
+        }
+    }
+
+    /** The simulated Pinpoint, plus: a start pose set before START also places the robot there. */
+    static final class StartPosePinpoint extends GoBildaPinpointDriverInternal {
+        private final PartytimeProfileBot bot;
+        private boolean resetting;
+
+        StartPosePinpoint(PartytimeProfileBot bot) { this.bot = bot; }
+
+        @Override
+        public synchronized void setPosition(Pose2D pos) {
+            if (!resetting) bot.snapTo(pos);   // a reset to 0,0,0 means "count from here", not "go to the corner"
+            super.setPosition(pos);
+        }
+
+        @Override
+        public synchronized void resetPosAndIMU() {
+            resetting = true;
+            try { super.resetPosAndIMU(); } finally { resetting = false; }
+        }
     }
 }

@@ -1,6 +1,10 @@
 package virtual_robot.controller;
 
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import javafx.application.Platform;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextArea;
 import org.bc4hstem.lab.profile.ProfileException;
@@ -30,14 +34,50 @@ public class LabApplication extends VirtualRobotApplication {
             return;                         // stay on upstream's robot so the window still works
         }
         selectProfileBot(getControllerHandle());
+        String autoInit = System.getProperty("lab.autoInit");
+        if (autoInit != null && !autoInit.isBlank()) Platform.runLater(() -> autoInit(getControllerHandle(), autoInit.trim()));
+    }
+
+    /**
+     * {@code -Plab.autoInit="Blue Auto"}: pick that OpMode (by its @TeleOp/@Autonomous name or class name)
+     * and press INIT. Used by CI smoke tests and for quick checks; students normally click.
+     */
+    @SuppressWarnings("unchecked")
+    private static void autoInit(VirtualRobotController controller, String wanted) {
+        try {
+            ComboBox<Class<?>> opModes = (ComboBox<Class<?>>) field(controller, "cbxOpModes");
+            Class<?> match = opModes.getItems().stream().filter(c -> wanted.equals(opModeName(c)) || wanted.equals(c.getSimpleName()))
+                    .findFirst().orElse(null);
+            if (match == null) {
+                System.out.println("Partytime lab: lab.autoInit: no OpMode named \"" + wanted + "\"");
+                return;
+            }
+            opModes.setValue(match);
+            ((Button) field(controller, "driverButton")).fire();
+            System.out.println("Partytime lab: INIT " + opModeName(match));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("Partytime lab: lab.autoInit failed: " + e);
+        }
+    }
+
+    private static String opModeName(Class<?> c) {
+        TeleOp t = c.getAnnotation(TeleOp.class);
+        if (t != null && !t.name().isEmpty()) return t.name();
+        Autonomous a = c.getAnnotation(Autonomous.class);
+        if (a != null && !a.name().isEmpty()) return a.name();
+        return c.getSimpleName();
+    }
+
+    private static Object field(VirtualRobotController controller, String name) throws ReflectiveOperationException {
+        Field f = VirtualRobotController.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(controller);
     }
 
     @SuppressWarnings("unchecked")
     private static void selectProfileBot(VirtualRobotController controller) {
         try {
-            Field f = VirtualRobotController.class.getDeclaredField("cbxConfig");
-            f.setAccessible(true);
-            ComboBox<Class<?>> robots = (ComboBox<Class<?>>) f.get(controller);
+            ComboBox<Class<?>> robots = (ComboBox<Class<?>>) field(controller, "cbxConfig");
             robots.setValue(PartytimeProfileBot.class);   // fires setConfig, which builds the robot
         } catch (ReflectiveOperationException | RuntimeException e) {
             System.out.println("Partytime lab: could not pre-select the Profile Bot (" + e
