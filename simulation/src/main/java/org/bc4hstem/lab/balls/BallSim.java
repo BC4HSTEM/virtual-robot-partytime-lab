@@ -69,6 +69,13 @@ public final class BallSim {
     private volatile double[][] fieldSnapshot = new double[0][];
     private volatile double[][] airSnapshot = new double[0][];
     private volatile String loadText = "";
+    /** What the robot overlay draws: {x, y, heading, halfSize, wheelFraction, atSpeed, aimX, aimY, intakePower, gate}. */
+    private volatile double[] robotSnapshot;
+    private double aimTimer;
+    private double aimX = Double.NaN, aimY = Double.NaN;
+    private javafx.scene.shape.Line intakeBar, aimLine;
+    private Circle launcherWheel, aimMark, gateDot;
+
     private final List<Circle> fieldNodes = new ArrayList<>();
     private final List<Node[]> airNodes = new ArrayList<>();
     private Text loadLabel;
@@ -135,7 +142,36 @@ public final class BallSim {
                 landed(f);
             }
         }
+        aim(dt, robotX, robotY, heading, robotVx, robotVy, halfSizeM);
         snapshot(robotX, robotY);
+        double wheel = 0, atSpeed = 0;
+        if (launcher != null) {
+            FlywheelModel m = launcher.model();
+            double top = m.topTicksPerSecond(), target = m.targetTicksPerSecond();
+            wheel = top > 0 ? Math.min(1, Math.abs(m.ticksPerSecond()) / top) : 0;
+            atSpeed = target != 0 && Math.abs(m.ticksPerSecond() - target) <= Math.abs(target) * 0.02 ? 1 : 0;
+        }
+        double gateState = gate == null || cfg == null ? -1 : gateOpen() ? 1 : 0;
+        robotSnapshot = new double[]{robotX, robotY, heading, halfSizeM, wheel, atSpeed, aimX, aimY,
+                intakePower == null ? 0 : intakePower.getAsDouble(), gateState};
+    }
+
+    /** Where a shot would land right now, at the wheel's current speed (updated 20 times a second). */
+    private void aim(double dt, double rx, double ry, double heading, double rvx, double rvy, double half) {
+        aimTimer -= dt;
+        if (aimTimer > 0) return;
+        aimTimer = 0.05;
+        aimX = aimY = Double.NaN;
+        if (launcher == null || cfg == null) return;
+        double speed = launcher.model().exitSpeedIfShot(massKg);
+        if (speed < 0.5) return;
+        double[] dir = side(cfg.launchSide, heading);
+        Flight f = new Flight(rx + dir[0] * (half + radiusM), ry + dir[1] * (half + radiusM),
+                Math.max(radiusM, cfg.launchHeightIn * M_PER_IN), speed, Math.atan2(dir[1], dir[0]),
+                Math.toRadians(cfg.launchAngleDeg), rvx, rvy, radiusM, massKg);
+        double[] land = f.predictLanding();
+        aimX = land[0];
+        aimY = land[1];
     }
 
     private boolean gateOpen() {
@@ -299,6 +335,8 @@ public final class BallSim {
             ball.toFront();
         }
 
+        drawRobotParts(fieldPane, rPx);
+
         if (path != null) {
             if (loadLabel == null) {
                 loadLabel = new Text();
@@ -310,9 +348,87 @@ public final class BallSim {
             }
             loadLabel.setText(loadText);
             loadLabel.setX(robotPixelX - loadLabel.getLayoutBounds().getWidth() / 2);
-            double above = robotPixelY - VirtualField.FIELD_WIDTH / 16 - 8;
+            double above = robotPixelY - VirtualField.FIELD_WIDTH / 16 - 14;
             loadLabel.setY(above > 14 ? above : robotPixelY + VirtualField.FIELD_WIDTH / 16 + 16);   // below the robot at the top edge
             loadLabel.toFront();
+        }
+    }
+
+    private static final Color IDLE = Color.web("#9aa3b2"), SPINNING = Color.web("#ff8a3d"),
+            GOOD = Color.web("#3ddc97"), BAD = Color.web("#f05b5b"), ROLLER_IDLE = Color.web("#1f2937");
+
+    /**
+     * Draws the launcher (a wheel: grey stopped, orange spinning, green at its target speed), where a shot
+     * would land now (dashed line and ring), the intake (a roller bar: green pulling in, red spitting out)
+     * and the gate (a dot: green open, red closed). Lets students see the parts the robot drawing doesn't show.
+     */
+    private void drawRobotParts(Pane fieldPane, double ballPx) {
+        double[] r = robotSnapshot;
+        if (r == null || cfg == null) return;
+        if (launcherWheel == null) {
+            intakeBar = new javafx.scene.shape.Line();
+            intakeBar.setStrokeWidth(5);
+            intakeBar.setStrokeLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+            aimLine = new javafx.scene.shape.Line();
+            aimLine.setStroke(Color.rgb(255, 255, 255, 0.75));
+            aimLine.setStrokeWidth(1.5);
+            aimLine.getStrokeDashArray().setAll(6.0, 5.0);
+            aimMark = new Circle(ballPx + 2, Color.TRANSPARENT);
+            aimMark.setStroke(Color.WHITE);
+            aimMark.setStrokeWidth(2);
+            launcherWheel = new Circle(2.4 * VirtualField.PIXELS_PER_INCH);
+            launcherWheel.setStroke(Color.BLACK);
+            launcherWheel.setStrokeWidth(1.5);
+            gateDot = new Circle(3);
+            gateDot.setStroke(Color.BLACK);
+            gateDot.setStrokeWidth(1);
+            fieldPane.getChildren().addAll(aimLine, aimMark, intakeBar, launcherWheel, gateDot);
+        }
+        double cx = px(r[0]), cy = py(r[1]), halfPx = r[3] * VirtualField.PIXELS_PER_METER, heading = r[2];
+
+        // intake: a roller along its edge
+        boolean hasIntake = cfg.intake != null && intakePower != null;
+        intakeBar.setVisible(hasIntake);
+        if (hasIntake) {
+            double[] d = side(cfg.intakeSide, heading);
+            double ex = cx + d[0] * (halfPx - 3), ey = cy - d[1] * (halfPx - 3);
+            double w = cfg.intakeWidthIn / 2 * VirtualField.PIXELS_PER_INCH;
+            intakeBar.setStartX(ex + d[1] * w); intakeBar.setStartY(ey + d[0] * w);
+            intakeBar.setEndX(ex - d[1] * w); intakeBar.setEndY(ey - d[0] * w);
+            intakeBar.setStroke(r[8] > 0.2 ? GOOD : r[8] < -0.2 ? BAD : ROLLER_IDLE);
+            intakeBar.toFront();
+        }
+
+        // launcher: a wheel at its edge, and the aim
+        boolean hasLauncher = cfg.launcher != null && launcher != null;
+        launcherWheel.setVisible(hasLauncher);
+        double[] d = side(cfg.launchSide, heading);
+        double wr = launcherWheel.getRadius();
+        double lx = cx + d[0] * (halfPx - wr - 2), ly = cy - d[1] * (halfPx - wr - 2);
+        if (hasLauncher) {
+            launcherWheel.setCenterX(lx);
+            launcherWheel.setCenterY(ly);
+            launcherWheel.setFill(r[5] > 0 ? GOOD : r[4] > 0.05 ? SPINNING : IDLE);
+            launcherWheel.toFront();
+        }
+        boolean aiming = hasLauncher && !Double.isNaN(r[6]);
+        aimLine.setVisible(aiming);
+        aimMark.setVisible(aiming);
+        if (aiming) {
+            aimLine.setStartX(lx); aimLine.setStartY(ly);
+            aimLine.setEndX(px(r[6])); aimLine.setEndY(py(r[7]));
+            aimMark.setCenterX(px(r[6])); aimMark.setCenterY(py(r[7]));
+            aimLine.toFront();
+            aimMark.toFront();
+        }
+
+        // gate: a dot just inside the launcher
+        gateDot.setVisible(r[9] >= 0);
+        if (r[9] >= 0) {
+            gateDot.setCenterX(lx - d[0] * (wr + 6));
+            gateDot.setCenterY(ly + d[1] * (wr + 6));
+            gateDot.setFill(r[9] > 0 ? GOOD : BAD);
+            gateDot.toFront();
         }
     }
 

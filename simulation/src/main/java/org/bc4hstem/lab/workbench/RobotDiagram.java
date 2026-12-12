@@ -84,6 +84,33 @@ final class RobotDiagram {
             g.fillText("Pinpoint \"" + nz(p.localizer.name) + "\"", cx, cy + s / 2 + 4);
         }
 
+        // game-piece path: intake roller and launcher wheel on their sides
+        if (p.balls != null) {
+            if (p.balls.intake != null) {
+                double[] e = edge(p.balls.intakeSide, cx, cy, half);
+                double barHalf = Math.min(size * 0.9, size * p.balls.intakeWidthIn / 18.0) / 2;
+                g.setStroke(Color.web("#3ddc97"));
+                g.setLineWidth(size * 0.04);
+                g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+                double ix = e[0] - e[2] * size * 0.03, iy = e[1] - e[3] * size * 0.03;
+                g.strokeLine(ix - e[3] * barHalf, iy + e[2] * barHalf, ix + e[3] * barHalf, iy - e[2] * barHalf);
+                g.setLineCap(javafx.scene.shape.StrokeLineCap.SQUARE);
+                label(g, "intake \"" + p.balls.intake + "\"", ix - e[2] * size * 0.1, iy - e[3] * size * 0.1);
+            }
+            if (p.balls.launcher != null) {
+                double[] e = edge(p.balls.launchSide, cx, cy, half);
+                double r = size * 0.075;
+                double lx = e[0] - e[2] * (r + size * 0.03), ly = e[1] - e[3] * (r + size * 0.03);
+                g.setFill(Color.web("#ff8a3d"));
+                g.fillOval(lx - r, ly - r, 2 * r, 2 * r);
+                g.setStroke(Color.BLACK);
+                g.setLineWidth(1.5);
+                g.strokeOval(lx - r, ly - r, 2 * r, 2 * r);
+                label(g, "launcher \"" + p.balls.launcher + "\"  " + Math.round(p.balls.launchAngleDeg) + "°",
+                        lx - e[2] * (r + size * 0.08), ly - e[3] * (r + size * 0.08));
+            }
+        }
+
         // size
         g.setStroke(MUTED);
         g.setLineWidth(1);
@@ -179,6 +206,24 @@ final class RobotDiagram {
         g.setFont(Font.font("System", FontWeight.BOLD, 12));
         g.setTextBaseline(VPos.CENTER);
         g.fillText(label, x2 + 12 * Math.cos(a), y2 + 12 * Math.sin(a));
+    }
+
+    /** Middle of a side of the robot drawing and its outward direction: {x, y, dx, dy} (screen, y down). */
+    private static double[] edge(String side, double cx, double cy, double half) {
+        return switch (side == null ? "front" : side) {
+            case "back" -> new double[]{cx, cy + half, 0, 1};
+            case "left" -> new double[]{cx - half, cy, -1, 0};
+            case "right" -> new double[]{cx + half, cy, 1, 0};
+            default -> new double[]{cx, cy - half, 0, -1};
+        };
+    }
+
+    private static void label(GraphicsContext g, String text, double x, double y) {
+        g.setFont(Font.font("System", FontWeight.BOLD, 11));
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setTextBaseline(VPos.CENTER);
+        g.setFill(Color.web("#111a2e", 0.85));
+        g.fillText(text, x, y);
     }
 
     private static void icon(GraphicsContext g, String type, double x, double y) {

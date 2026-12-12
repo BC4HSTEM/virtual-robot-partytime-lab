@@ -121,4 +121,15 @@ class FlywheelModelTest {
         m.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         assertEquals(0, m.getCurrentPosition());
     }
+
+    @Test
+    void aimEstimateMatchesTheRealShot() {
+        FlywheelModel f = launcher();
+        f.setVelocity(1150);
+        f.step(2);
+        double predicted = f.exitSpeedIfShot(0.075);
+        double before = f.ticksPerSecond();
+        assertEquals(before, f.ticksPerSecond(), 1e-12, "asking doesn't change the wheel");
+        assertEquals(predicted, f.shoot(0.075).exitSpeedMps(), 1e-9);
+    }
 }

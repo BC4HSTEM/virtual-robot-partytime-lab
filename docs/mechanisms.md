@@ -100,6 +100,8 @@ Pieces live in two files:
 
 ![Workbench game pieces section](assets/workbench-balls.png)
 
+![Workbench drawing with the launcher and intake](assets/workbench-balls-diagram.png)
+
 | Field | Meaning | Default |
 |---|---|---|
 | `capacity`, `preload` | Most pieces it holds; pieces loaded at every INIT | 4, 4 |
@@ -107,6 +109,18 @@ Pieces live in two files:
 | `feeder`, `degreesPerBall` | CR servo or motor that moves pieces to the launcher; one piece per this many degrees turned forward (360 ÷ slots) | `windMill`, 90 |
 | `gate`, `gateOpenAbove` / `gateOpenBelow` | Servo that must be open, using its *real* (lagging) position; `null` for no gate | `pusher`, above 0.5 |
 | `launcher`, `launchSide`, `launchAngleDeg`, `launchHeightIn` | Flywheel that launches; which side; hood angle; height pieces leave from | `launcher`, front, 45°, 12 in |
+
+**Seeing the parts.** The simulator draws the game-piece parts on top of the robot:
+
+| Drawing | Meaning |
+|---|---|
+| Wheel on the launch side | the launcher: grey stopped, orange spinning, green at its target speed |
+| Dashed line and ring | where a shot would land right now, at the wheel's current speed and the robot's motion |
+| Bar on the intake side | the intake roller: dark off, green pulling in, red spitting out |
+| Dot next to the launcher | the gate (pusher): green open, red closed |
+| `pollen 3/4` above the robot | how many it holds |
+
+The Workbench drawing shows the launcher and intake on their sides too.
 
 What happens in the simulator:
 
