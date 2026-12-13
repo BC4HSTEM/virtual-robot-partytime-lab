@@ -56,6 +56,8 @@ public final class BallSim {
     private final LabServo gate;
     private final FlywheelMotor launcher;
     private double feederDegrees;              // since the last step
+    private double feederAngleDeg;             // total turned, for drawing the rotor
+    private int feederDir;                     // 1 feeding, -1 backwards, 0 stopped (last step)
 
     private final List<Body> fieldBalls = new ArrayList<>();
     private final List<Flight> flights = new ArrayList<>();
@@ -69,12 +71,18 @@ public final class BallSim {
     private volatile double[][] fieldSnapshot = new double[0][];
     private volatile double[][] airSnapshot = new double[0][];
     private volatile String loadText = "";
-    /** What the robot overlay draws: {x, y, heading, halfSize, wheelFraction, atSpeed, aimX, aimY, intakePower, gate}. */
+    /**
+     * What the robot overlay draws: {x, y, heading, halfSize, wheelFraction, atSpeed, aimX, aimY, intakePower, gate,
+     * feederAngleDeg, feederDir, held, progress}.
+     */
     private volatile double[] robotSnapshot;
     private double aimTimer;
     private double aimX = Double.NaN, aimY = Double.NaN;
     private javafx.scene.shape.Line intakeBar, aimLine;
     private Circle launcherWheel, aimMark, gateDot;
+    private Circle feederRim;
+    private final List<javafx.scene.shape.Line> feederSpokes = new ArrayList<>();
+    private final List<Circle> feederBalls = new ArrayList<>();
 
     private final List<Circle> fieldNodes = new ArrayList<>();
     private final List<Node[]> airNodes = new ArrayList<>();
@@ -104,7 +112,7 @@ public final class BallSim {
     public int inAir() { return flights.size(); }
 
     /** The feeder turned this many degrees (positive = feeding). Called by the robot every step. */
-    public void addFeederDegrees(double degrees) { feederDegrees += degrees; }
+    public void addFeederDegrees(double degrees) { feederDegrees += degrees; feederAngleDeg += degrees; }
 
     /** Next INIT puts every ball back where it started. */
     public synchronized void resetAtNextStep() { resetPending = true; }
@@ -132,6 +140,8 @@ public final class BallSim {
             if (open) gateHintShown = false;
             for (int i = 0; i < delivered; i++) launch(robotX, robotY, heading, robotVx, robotVy, halfSizeM);
         }
+        double feederRate = dt > 0 ? feederDegrees / dt : 0;   // degrees per second
+        feederDir = feederRate > 5 ? 1 : feederRate < -5 ? -1 : 0;
         feederDegrees = 0;
 
         for (int i = flights.size() - 1; i >= 0; i--) {
@@ -153,7 +163,8 @@ public final class BallSim {
         }
         double gateState = gate == null || cfg == null ? -1 : gateOpen() ? 1 : 0;
         robotSnapshot = new double[]{robotX, robotY, heading, halfSizeM, wheel, atSpeed, aimX, aimY,
-                intakePower == null ? 0 : intakePower.getAsDouble(), gateState};
+                intakePower == null ? 0 : intakePower.getAsDouble(), gateState,
+                feederAngleDeg, feederDir, path == null ? 0 : path.count(), path == null ? 0 : path.progress()};
     }
 
     /** Where a shot would land right now, at the wheel's current speed (updated 20 times a second). */
@@ -360,7 +371,9 @@ public final class BallSim {
     /**
      * Draws the launcher (a wheel: grey stopped, orange spinning, green at its target speed), where a shot
      * would land now (dashed line and ring), the intake (a roller bar: green pulling in, red spitting out)
-     * and the gate (a dot: green open, red closed). Lets students see the parts the robot drawing doesn't show.
+     * the gate (a dot: green open, red closed) and the feeder (a windmill whose spokes turn with the CR servo:
+     * green feeding, red backwards, grey stopped, with the balls it holds). Lets students see the parts the
+     * robot drawing doesn't show.
      */
     private void drawRobotParts(Pane fieldPane, double ballPx) {
         double[] r = robotSnapshot;
@@ -399,6 +412,8 @@ public final class BallSim {
             intakeBar.toFront();
         }
 
+        drawFeeder(fieldPane, r, cx, cy, halfPx, heading);
+
         // launcher: a wheel at its edge, and the aim
         boolean hasLauncher = cfg.launcher != null && launcher != null;
         launcherWheel.setVisible(hasLauncher);
@@ -429,6 +444,79 @@ public final class BallSim {
             gateDot.setCenterY(ly + d[1] * (wr + 6));
             gateDot.setFill(r[9] > 0 ? GOOD : BAD);
             gateDot.toFront();
+        }
+    }
+
+    /**
+     * The feeder as a windmill in the middle of the robot. The spokes turn exactly as the feeder does. The
+     * balls are where the model says they are: the next one moves toward the launcher as the feeder turns
+     * forward, and waits at the gate while it's closed (the spokes keep turning: that turning is wasted).
+     */
+    private void drawFeeder(Pane fieldPane, double[] r, double cx, double cy, double halfPx, double heading) {
+        boolean show = cfg.feeder != null && path != null;
+        int slots = path == null ? 1 : path.slots();
+        if (feederRim == null) {
+            feederRim = new Circle();
+            feederRim.setFill(Color.TRANSPARENT);
+            feederRim.setStrokeWidth(1.5);
+            fieldPane.getChildren().add(feederRim);
+        }
+        while (feederSpokes.size() < slots) {
+            javafx.scene.shape.Line spoke = new javafx.scene.shape.Line();
+            spoke.setStrokeWidth(1.5);
+            spoke.setStrokeLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+            feederSpokes.add(spoke);
+            fieldPane.getChildren().add(spoke);
+        }
+        int capacity = path == null ? 0 : path.capacity();
+        while (feederBalls.size() < Math.min(capacity, slots)) {
+            Color c = Color.web(field.ballColor);
+            Circle ball = new Circle(1, c);
+            ball.setStroke(c.darker().darker());
+            ball.setStrokeWidth(0.8);
+            feederBalls.add(ball);
+            fieldPane.getChildren().add(ball);
+        }
+        feederRim.setVisible(show);
+        for (javafx.scene.shape.Line s : feederSpokes) s.setVisible(show);
+        for (Circle b : feederBalls) b.setVisible(false);
+        if (!show) return;
+
+        // Between the gate and the intake: shift the windmill away from the launcher until it clears the gate dot.
+        double rimR = halfPx * 0.36;
+        double[] launch = side(cfg.launchSide, heading);
+        double wr = launcherWheel == null ? 0 : launcherWheel.getRadius();
+        double gateFromCenter = halfPx - 2 * wr - 8;          // where drawRobotParts puts the gate dot
+        double shift = Math.min(0, gateFromCenter - rimR - 4);
+        cx += launch[0] * shift;
+        cy -= launch[1] * shift;
+        Color color = r[11] > 0 ? GOOD : r[11] < 0 ? BAD : IDLE;
+        feederRim.setCenterX(cx); feederRim.setCenterY(cy); feederRim.setRadius(rimR);
+        feederRim.setStroke(color);
+        feederRim.toFront();
+
+        double[] front = side("front", heading);
+        double frontAngle = Math.atan2(-front[1], front[0]);   // screen angle, clockwise
+        double base = frontAngle + Math.toRadians(r[10]);
+        for (int k = 0; k < slots; k++) {
+            double a = base + k * 2 * Math.PI / slots;
+            javafx.scene.shape.Line s = feederSpokes.get(k);
+            s.setStartX(cx + Math.cos(a) * rimR * 0.15); s.setStartY(cy + Math.sin(a) * rimR * 0.15);
+            s.setEndX(cx + Math.cos(a) * rimR); s.setEndY(cy + Math.sin(a) * rimR);
+            s.setStroke(color);
+            s.toFront();
+        }
+
+        double launcherAngle = Math.atan2(-launch[1], launch[0]);
+        double[] angles = BallPath.ballAngles((int) r[12], r[13], slots, launcherAngle);
+        double ballR = rimR * Math.min(0.3, Math.sin(Math.PI / slots) * 0.45);
+        for (int i = 0; i < angles.length && i < feederBalls.size(); i++) {
+            Circle b = feederBalls.get(i);
+            b.setRadius(ballR);
+            b.setCenterX(cx + Math.cos(angles[i]) * rimR * 0.62);
+            b.setCenterY(cy + Math.sin(angles[i]) * rimR * 0.62);
+            b.setVisible(true);
+            b.toFront();
         }
     }
 
