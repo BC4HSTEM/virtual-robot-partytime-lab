@@ -64,7 +64,7 @@
         "type": "object",
         "required": ["type", "name"],
         "properties": {
-          "type": { "enum": ["motor", "flywheel", "servo", "crservo"] },
+          "type": { "enum": ["motor", "flywheel", "servo", "crservo", "led"] },
           "name": { "type": "string", "description": "Hardware name, e.g. launcher" },
           "motorType": { "$ref": "#/$defs/motorType" },
           "maxDegreesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
@@ -79,6 +79,16 @@
               "wheelDiameterMm": { "type": "number", "minimum": 20, "maximum": 300, "default": 96 },
               "wheelMassG": { "type": "number", "exclusiveMinimum": 0, "maximum": 5000, "default": 150, "description": "Everything that spins with the wheel: wheels, hubs, shaft, added weight" },
               "ballMassG": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000, "default": 75, "description": "One game piece" }
+            }
+          },
+          "led": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "For type led (a REV Blinkin LED Driver, on a servo port). Copy these from the settings on the real Blinkin",
+            "properties": {
+              "color1": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "default": "#ff8a3d", "description": "The Blinkin's Color 1, set with its knob. Used by the CP1 and CP1_2 patterns" },
+              "color2": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "default": "#3ddc97", "description": "The Blinkin's Color 2, set with its knob. Used by the CP2 and CP1_2 patterns" },
+              "defaultPattern": { "type": "string", "default": "CP1_2_COLOR_WAVES", "description": "What the Blinkin shows when no OpMode is running: a RevBlinkinLedDriver.BlinkinPattern name" }
             }
           },
           "notes": { "type": "string" }

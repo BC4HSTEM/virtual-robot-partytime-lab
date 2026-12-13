@@ -17,6 +17,8 @@
         <Rectangle arcHeight="5.0" arcWidth="5.0" fill="#2a3958" height="20.0" stroke="BLACK" strokeType="INSIDE" width="10.0" x="65.0" y="55.0" />
         <!-- front marker -->
         <Rectangle arcHeight="5.0" fill="#111a2e" height="8.0" width="20.0" x="27.5" />
+        <!-- LED ring, filled in when the profile has an "led" mechanism -->
+        <Group fx:id="ledLayer" />
         <!-- robot initial (M / G / O) -->
         <Text fx:id="badge" fill="#111a2e" text="?" textAlignment="CENTER" x="27.0" y="48.0">
             <font><Font name="System Bold" size="24.0" /></font>

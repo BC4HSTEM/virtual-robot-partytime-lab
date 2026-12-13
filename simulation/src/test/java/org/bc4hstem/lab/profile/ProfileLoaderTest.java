@@ -37,6 +37,37 @@ class ProfileLoaderTest {
         assertEquals(3, p.mechanisms.size());
     }
 
+    private static final String WITH_LEDS = VALID.replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }",
+            "{ \"type\": \"crservo\", \"name\": \"windMill\" },\n"
+                    + "{ \"type\": \"led\", \"name\": \"leds\", \"led\": { \"color1\": \"#ff8a3d\", \"color2\": \"#3ddc97\", \"defaultPattern\": \"CP1_2_COLOR_WAVES\" } }");
+
+    @Test
+    void ledMechanismLoads() {
+        RobotProfile p = parse(WITH_LEDS);
+        RobotProfile.Mechanism leds = p.mechanisms.get(3);
+        assertEquals("led", leds.type);
+        assertEquals("CP1_2_COLOR_WAVES", leds.led.defaultPattern);
+    }
+
+    @Test
+    void ledWithoutSettingsUsesDefaults() {
+        RobotProfile p = parse(VALID.replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }",
+                "{ \"type\": \"crservo\", \"name\": \"windMill\" }, { \"type\": \"led\", \"name\": \"leds\" }"));
+        assertNull(p.mechanisms.get(3).led);   // the simulator fills in RobotProfile.Led's defaults
+    }
+
+    @Test
+    void misspelledLedPatternIsReported() {
+        ProfileException e = problemsWith(WITH_LEDS.replace("CP1_2_COLOR_WAVES", "COLOR_WAVES_ORANGE_GREEN"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("\"COLOR_WAVES_ORANGE_GREEN\" is not a Blinkin pattern")), e.getMessage());
+    }
+
+    @Test
+    void badLedColorIsReported() {
+        ProfileException e = problemsWith(WITH_LEDS.replace("#ff8a3d", "orange"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains(".led.color1: use a 6-digit hex color")), e.getMessage());
+    }
+
     @Test
     void bundledExampleIsValid() {
         System.clearProperty(ProfileLoader.PROFILE_PROPERTY);

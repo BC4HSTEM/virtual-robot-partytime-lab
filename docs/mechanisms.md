@@ -9,6 +9,7 @@ The simulator stands in for your robot's mechanisms so the same TeamCode runs on
 | Game pieces | ✅ on the field, picked up by the intake, fed by the feeder through the gate, launched and flying |
 | Feeder / windmill (CR servo) | ✅ feeds one piece per slot. Spins at a fixed top speed (no load model yet) |
 | Intake | ✅ picks up a piece that touches it. Motor load and jams come later |
+| LEDs (REV Blinkin) | ✅ a ring on the robot shows the pattern your code sets, or the Blinkin's idle pattern when none is set |
 | Turret | planned |
 
 ## Flywheel
@@ -83,6 +84,37 @@ On a real robot, `servo.setPosition(0.86)` starts a move that takes time. `getPo
 | `secondsPer60Degrees` | Spec-sheet speed | 0.14 |
 
 The Workbench shows how long a full 0 → 1 sweep takes (0.63 s with the defaults).
+
+## LEDs (REV Blinkin)
+
+![LED ring before INIT (idle orange/green waves), after setPattern(LIGHT_CHASE_RED), and after setPattern(LIGHT_CHASE_BLUE)](assets/sim-leds.png)
+
+A REV Blinkin LED Driver plugs into a servo port. Robot code picks one of its 100 patterns:
+
+```java
+RevBlinkinLedDriver leds = hardwareMap.get(RevBlinkinLedDriver.class, "leds");
+leds.setPattern(RevBlinkinLedDriver.BlinkinPattern.LIGHT_CHASE_RED);
+```
+
+The Blinkin also has settings of its own, made with its buttons and knobs: **Color 1**, **Color 2**, and a **default pattern** it plays whenever it gets no signal. A robot sends no signal when no OpMode is running: at power-on, before INIT, and after STOP. So that idle look is set on the Blinkin, not in code.
+
+The simulator works the same way. The robot gets a ring of LEDs:
+
+- **No OpMode has set a pattern** (before INIT, after STOP, or before your code calls `setPattern`): the ring shows the idle pattern from the profile.
+- **After `setPattern(...)`**: the ring shows that pattern until another is set or the OpMode stops.
+
+| Field (in the `led` block of an `led` mechanism) | Meaning | Default |
+|---|---|---|
+| `color1` | The Blinkin's Color 1. Used by `CP1_` and `CP1_2_` patterns | `#ff8a3d` (orange) |
+| `color2` | The Blinkin's Color 2. Used by `CP2_` and `CP1_2_` patterns | `#3ddc97` (green) |
+| `defaultPattern` | What it shows when no OpMode is running: a `BlinkinPattern` name | `CP1_2_COLOR_WAVES` |
+
+```json
+{ "type": "led", "name": "leds",
+  "led": { "color1": "#ff8a3d", "color2": "#3ddc97", "defaultPattern": "CP1_2_COLOR_WAVES" } }
+```
+
+Copy these from the real Blinkin so the simulator matches the robot. Each pattern has the right colors and the right kind of movement (chase, scanner, breath, waves, sparkle), but the speeds are close, not exact.
 
 ## Game pieces
 
