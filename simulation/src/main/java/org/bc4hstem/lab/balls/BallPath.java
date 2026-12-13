@@ -26,6 +26,25 @@ public final class BallPath {
 
     public boolean full() { return count >= capacity; }
 
+    /** How far the next ball has moved toward the launcher: 0 = just started, nearly 1 = about to go. */
+    public double progress() { return count == 0 ? 0 : progressDegrees / degreesPerBall; }
+
+    /** Slots on the feeder (a windmill with 90° per ball has 4): 360 ÷ degreesPerBall, at least 1. */
+    public int slots() { return Math.max(1, (int) Math.round(360 / degreesPerBall)); }
+
+    /**
+     * Where to draw the balls on a feeder: screen angles in radians, measured clockwise (the screen's
+     * y axis points down). Ball 0 is the next one to go. It sits {@code 1 - progress} slots before the
+     * launcher and reaches the launcher as progress reaches 1. Shows at most one ball per slot.
+     */
+    public static double[] ballAngles(int count, double progress, int slots, double launcherAngle) {
+        int shown = Math.max(0, Math.min(count, slots));
+        double slot = 2 * Math.PI / slots;
+        double[] out = new double[shown];
+        for (int i = 0; i < shown; i++) out[i] = launcherAngle - (i + 1 - progress) * slot;
+        return out;
+    }
+
     /** Empty the robot, then load {@code preload} balls (at INIT). */
     public void reset(int preload) {
         count = Math.max(0, Math.min(capacity, preload));

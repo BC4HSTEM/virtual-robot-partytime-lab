@@ -38,6 +38,39 @@ class BallsTest {
     }
 
     @Test
+    void progressShowsHowFarTheNextBallHasMoved() {
+        BallPath p = new BallPath(4, 90);
+        p.reset(2);
+        assertEquals(0, p.progress(), 1e-9);
+        p.feed(45, true);
+        assertEquals(0.5, p.progress(), 1e-9);
+        p.feed(45, true);   // delivered: the next ball starts from 0
+        assertEquals(1, p.count());
+        assertEquals(0, p.progress(), 1e-9);
+        assertEquals(4, p.slots());
+    }
+
+    @Test
+    void closedGateLeavesTheNextBallWaitingAtTheGate() {
+        BallPath p = new BallPath(4, 90);
+        p.reset(1);
+        p.feed(720, false);
+        assertEquals(1, p.count());
+        assertTrue(p.progress() > 0.99 && p.progress() < 1, "waiting just before the launcher: " + p.progress());
+    }
+
+    @Test
+    void ballsAreDrawnBehindTheLauncherAndMoveToward() {
+        double launcher = 0, slot = Math.PI / 2;
+        double[] start = BallPath.ballAngles(3, 0, 4, launcher);
+        assertArrayEquals(new double[]{-slot, -2 * slot, -3 * slot}, start, 1e-9);
+        double[] halfway = BallPath.ballAngles(3, 0.5, 4, launcher);
+        assertEquals(-slot / 2, halfway[0], 1e-9);          // the next ball is half way to the launcher
+        assertEquals(4, BallPath.ballAngles(9, 0, 4, launcher).length, "one ball per slot at most");
+        assertEquals(0, BallPath.ballAngles(0, 0, 4, launcher).length);
+    }
+
+    @Test
     void intakeStopsWhenFull() {
         BallPath p = new BallPath(3, 120);
         p.reset(2);

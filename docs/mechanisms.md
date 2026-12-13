@@ -7,7 +7,7 @@ The simulator stands in for your robot's mechanisms so the same TeamCode runs on
 | Launcher flywheel | ✅ physical model: spin-up, top speed, battery, shots |
 | Pusher and other servos | ✅ take time to move, like real servos |
 | Game pieces | ✅ on the field, picked up by the intake, fed by the feeder through the gate, launched and flying |
-| Feeder / windmill (CR servo) | ✅ feeds one piece per slot. Spins at a fixed top speed (no load model yet) |
+| Feeder / windmill (CR servo) | ✅ feeds one piece per slot, drawn as a turning windmill with the pieces it holds. Spins at a fixed top speed (no load model yet) |
 | Intake | ✅ picks up a piece that touches it. Motor load and jams come later |
 | LEDs (REV Blinkin) | ✅ a ring on the robot shows the pattern your code sets, or the Blinkin's idle pattern when none is set |
 | Turret | planned |
@@ -150,6 +150,7 @@ Pieces live in two files:
 | Dashed line and ring | where a shot would land right now, at the wheel's current speed and the robot's motion |
 | Bar on the intake side | the intake roller: dark off, green pulling in, red spitting out |
 | Dot next to the launcher | the gate (pusher): green open, red closed |
+| Windmill in the middle | the feeder: one spoke per slot, turning as the CR servo turns. Grey stopped, green feeding, red running backwards. The pieces in it move toward the launcher as it feeds |
 | `pollen 3/4` above the robot | how many it holds |
 
 The Workbench drawing shows the launcher and intake on their sides too.
@@ -160,6 +161,10 @@ What happens in the simulator:
 2. **Driving** pushes pieces around; they're physics bodies.
 3. **Intake** power above 0.2 picks up a piece touching the intake side, if there's room. Negative power spits one out every 0.4 s.
 4. **Feeder**: every `degreesPerBall` it turns forward, one piece goes to the launcher, if the gate is open. With the gate shut the next piece waits, and the console says so once.
+
+   ![Windmill: stopped with 4 pieces; turning with the gate shut, so the pieces wait; feeding with the gate open, one piece in the air](assets/sim-feeder.png)
+
+   The windmill's spokes always turn with the CR servo. The pieces are drawn where the model has them. With the gate shut, the next piece waits at the gate while the spokes keep turning: that turning does nothing, which is why nothing shoots. Red spokes mean the feeder is running backwards, often a CR servo that needs `setDirection(REVERSE)`.
 5. **Launch**: the piece takes energy from the flywheel (the speed dip you see in the plot) and leaves at the flywheel's exit speed. It carries the robot's own motion too.
 6. **Flight**: gravity and air drag. A piece in the air is drawn bigger the higher it is, over its shadow. When it lands it's a field piece again.
 
