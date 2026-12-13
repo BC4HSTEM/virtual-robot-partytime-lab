@@ -75,7 +75,7 @@ The `$schema` line makes Android Studio and VS Code autocomplete fields and flag
 | `localizer` | `{ "type": "pinpoint", "name": "odo" }` or `{ "type": "none" }` |
 | `batteryVolts` | Optional, default 12.5. Lower voltage means a lower top speed for every motor |
 | `balls` | Optional: how game pieces move through the robot (intake, feeder, gate, launcher). See [Mechanisms: game pieces](mechanisms.md#game-pieces) |
-| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), or `crservo` (optional `maxDegreesPerSecond`, default 360) |
+| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), or `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)) |
 
 Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
 `RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
@@ -96,6 +96,7 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 | Flywheels | physical model: spin-up, top speed, battery voltage, velocity control, shots. See [Mechanisms](mechanisms.md) |
 | Servos | move at their spec-sheet speed; `getPosition()` returns the command, as on the robot |
 | Game pieces | on the field, intake, feeder, gate, launch and flight. See [Mechanisms](mechanisms.md#game-pieces) |
+| LEDs (REV Blinkin) | a ring on the robot: the pattern the code sets, or the Blinkin's idle pattern. See [Mechanisms](mechanisms.md#leds-rev-blinkin) |
 | Other mechanisms | generic: motors have encoders and velocity control, CR servos spin |
 
 The turret model comes next.

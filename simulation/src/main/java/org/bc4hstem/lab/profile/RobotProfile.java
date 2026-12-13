@@ -55,7 +55,7 @@ public final class RobotProfile {
     }
 
     public static final class Mechanism {
-        /** "motor", "flywheel", "servo" or "crservo". */
+        /** "motor", "flywheel", "servo", "crservo" or "led". */
         public String type;
         /** Hardware name, e.g. "launcher". */
         public String name;
@@ -69,6 +69,8 @@ public final class RobotProfile {
         public Double secondsPer60Degrees;
         /** For flywheels: the wheel and gearing (defaults if left out). */
         public Flywheel flywheel;
+        /** For LEDs: the settings stored on the Blinkin (defaults if left out). */
+        public Led led;
         public String notes;
     }
 
@@ -82,6 +84,22 @@ public final class RobotProfile {
         public double wheelMassG = 150;
         /** Mass of one game piece (grams), for the speed lost per shot. */
         public double ballMassG = 75;
+    }
+
+    /**
+     * A REV Blinkin LED Driver's own settings, the ones made with its buttons and knobs. Copy them from
+     * the real Blinkin so the simulator shows the same colors.
+     */
+    public static final class Led {
+        /** Color 1, set with the Blinkin's knob: used by the CP1 and CP1_2 patterns. */
+        public String color1 = "#ff8a3d";
+        /** Color 2, set with the Blinkin's knob: used by the CP2 and CP1_2 patterns. */
+        public String color2 = "#3ddc97";
+        /**
+         * What the Blinkin shows when no OpMode is running (at power-on and after STOP): a
+         * {@code RevBlinkinLedDriver.BlinkinPattern} name, e.g. "CP1_2_COLOR_WAVES" for Color 1 and 2 waves.
+         */
+        public String defaultPattern = "CP1_2_COLOR_WAVES";
     }
 
     /**

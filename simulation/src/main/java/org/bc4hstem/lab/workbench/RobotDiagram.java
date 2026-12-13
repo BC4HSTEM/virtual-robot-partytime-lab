@@ -143,7 +143,8 @@ final class RobotDiagram {
                 g.setFill(hl ? HIGHLIGHT.deriveColor(0, 1, 1, 0.25) : Color.web("#1b2640"));
                 g.fillRoundRect(mx, my, mechPanel - 20, 44, 10, 10);
                 if (hl) { g.setStroke(HIGHLIGHT); g.setLineWidth(2); g.strokeRoundRect(mx, my, mechPanel - 20, 44, 10, 10); }
-                icon(g, nz(m.type), mx + 20, my + 22);
+                if ("led".equals(m.type)) ledIcon(g, m.led == null ? new RobotProfile.Led() : m.led, mx + 20, my + 22);
+                else icon(g, nz(m.type), mx + 20, my + 22);
                 g.setFill(INK);
                 g.setFont(Font.font("System", FontWeight.BOLD, 13));
                 g.fillText(nz(m.name).isEmpty() ? "(no name)" : m.name, mx + 40, my + 6);
@@ -226,6 +227,17 @@ final class RobotDiagram {
         g.fillText(text, x, y);
     }
 
+    /** A short LED strip: five dots alternating the Blinkin's Color 1 and Color 2. */
+    private static void ledIcon(GraphicsContext g, RobotProfile.Led led, double x, double y) {
+        Color c1 = safeColor(led.color1), c2 = safeColor(led.color2);
+        g.setFill(Color.web("#0b1222"));
+        g.fillRoundRect(x - 14, y - 5, 28, 10, 6, 6);
+        for (int k = 0; k < 5; k++) {
+            g.setFill(k % 2 == 0 ? c1 : c2);
+            g.fillOval(x - 12 + k * 5.5, y - 2.5, 5, 5);
+        }
+    }
+
     private static void icon(GraphicsContext g, String type, double x, double y) {
         g.setLineWidth(2);
         switch (type) {
@@ -288,6 +300,7 @@ final class RobotDiagram {
                 }
             }
             case "servo" -> "servo · holds a position 0..1";
+            case "led" -> "Blinkin LED driver";
             case "crservo" -> "CR servo · spins, "
                     + (m.maxDegreesPerSecond == null ? 360 : Math.round(m.maxDegreesPerSecond)) + " °/s max";
             default -> "unknown type";

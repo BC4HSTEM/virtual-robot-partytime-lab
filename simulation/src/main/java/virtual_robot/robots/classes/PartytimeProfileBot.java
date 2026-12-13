@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.ServoImpl;
 import com.qualcomm.robotcore.hardware.configuration.MotorType;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.Group;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
@@ -17,6 +18,7 @@ import org.bc4hstem.lab.field.FieldFrame;
 import org.bc4hstem.lab.balls.BallSim;
 import org.bc4hstem.lab.balls.FieldSetup;
 import org.bc4hstem.lab.mechanisms.LabTelemetry;
+import org.bc4hstem.lab.mechanisms.led.LedStrip;
 import org.bc4hstem.lab.mechanisms.servo.LabServo;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
@@ -64,10 +66,12 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
     private final List<CRServoImpl> mechanismCrServos = new ArrayList<>();
     private final List<LabServo> mechanismServos = new ArrayList<>();
     private final Map<String, HardwareDevice> mechanismsByName = new java.util.HashMap<>();
+    private final List<LedStrip> ledStrips = new ArrayList<>();
     private BallSim balls;
 
     @FXML private Rectangle chassis;
     @FXML private Text badge;
+    @FXML private Group ledLayer;
 
     public PartytimeProfileBot() {
         super(MotorType.valueOf(profile().drivetrain.motorType));
@@ -89,6 +93,7 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         if (chassis != null && p.color != null) chassis.setFill(Color.web(p.color));
         if (badge != null) badge.setText(p.name.substring(0, 1).toUpperCase());
         balls = createBalls(p);
+        if (!ledStrips.isEmpty() && ledLayer != null) ledStrips.get(0).attach(ledLayer);   // one ring on the drawing
         Platform.runLater(this::updateDisplay);   // show the field balls before INIT
     }
 
@@ -169,6 +174,13 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
                     mechanismCrServos.add(crServo);
                     hardwareMap.put(m.name, crServo);
                 }
+                case "led" -> {
+                    LedStrip strip = new LedStrip(m.led);
+                    ledStrips.add(strip);
+                    hardwareMap.put(m.name, strip.driver());
+                    System.out.printf("Partytime lab: %s is a REV Blinkin; idle pattern %s%s%n", m.name, strip.showing(),
+                            ledStrips.size() > 1 ? " (only the first LED mechanism is drawn)" : "");
+                }
                 default -> throw new IllegalStateException("validated profile has unknown mechanism type " + m.type);
             }
         }
@@ -223,7 +235,14 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         super.powerDownAndReset();
         for (DcMotorExImpl motor : mechanismMotors) motor.stopAndReset();
         for (LabServo servo : mechanismServos) servo.reset();
+        for (LedStrip strip : ledStrips) strip.powerDown();   // no signal: the Blinkin goes back to its idle pattern
         if (balls != null) balls.resetAtNextStep();   // where the balls ended stays visible until the next INIT
+    }
+
+    @Override
+    public void removeFromDisplay(javafx.scene.layout.Pane fieldPane) {
+        for (LedStrip strip : ledStrips) strip.detach();
+        super.removeFromDisplay(fieldPane);
     }
 
     // ---- Snap to start pose ----------------------------------------------------------------------

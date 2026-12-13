@@ -3,6 +3,7 @@ package org.bc4hstem.lab.profile;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import com.qualcomm.hardware.rev.RevBlinkinLedDriver;
 import com.qualcomm.robotcore.hardware.configuration.MotorType;
 
 import java.io.IOException;
@@ -29,7 +30,7 @@ public final class ProfileLoader {
     public static final List<String> WHEELS = List.of("frontLeft", "frontRight", "backLeft", "backRight");
     public static final Set<String> DRIVETRAINS = Set.of("mecanum");
     public static final Set<String> LOCALIZERS = Set.of("pinpoint", "none");
-    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo");
+    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo", "led");
 
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -140,6 +141,7 @@ public final class ProfileLoader {
                 else if (!oneOf(MECHANISMS, m.type)) problems.add(at + ".type: \"" + m.type + "\" is not supported (use " + MECHANISMS + ")");
                 if ("motor".equals(m.type) || "flywheel".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
                 if ("flywheel".equals(m.type)) checkFlywheel(at, m, problems);
+                if ("led".equals(m.type)) checkLed(at, m.led, problems);
                 if (m.maxDegreesPerSecond != null && m.maxDegreesPerSecond <= 0) problems.add(at + ".maxDegreesPerSecond: must be positive");
                 if (m.rangeDegrees != null && !(m.rangeDegrees > 0 && m.rangeDegrees <= 3600)) problems.add(at + ".rangeDegrees: degrees between position 0 and 1, e.g. 270");
                 if (m.secondsPer60Degrees != null && !(m.secondsPer60Degrees > 0 && m.secondsPer60Degrees <= 5)) problems.add(at + ".secondsPer60Degrees: from the servo's spec sheet, e.g. 0.14");
@@ -197,6 +199,22 @@ public final class ProfileLoader {
         if (!(f.wheelDiameterMm >= 20 && f.wheelDiameterMm <= 300)) problems.add(at + ".flywheel.wheelDiameterMm: between 20 and 300 mm");
         if (!(f.wheelMassG > 0 && f.wheelMassG <= 5000)) problems.add(at + ".flywheel.wheelMassG: between 0 and 5000 g");
         if (!(f.ballMassG > 0 && f.ballMassG <= 1000)) problems.add(at + ".flywheel.ballMassG: between 0 and 1000 g");
+    }
+
+    private static void checkLed(String at, RobotProfile.Led led, List<String> problems) {
+        if (led == null) return;   // defaults
+        if (led.color1 == null || !COLOR.matcher(led.color1).matches()) problems.add(at + ".led.color1: use a 6-digit hex color like #ff8a3d");
+        if (led.color2 == null || !COLOR.matcher(led.color2).matches()) problems.add(at + ".led.color2: use a 6-digit hex color like #3ddc97");
+        if (led.defaultPattern == null) {
+            problems.add(at + ".led.defaultPattern: missing (e.g. \"CP1_2_COLOR_WAVES\")");
+        } else {
+            try {
+                RevBlinkinLedDriver.BlinkinPattern.valueOf(led.defaultPattern);
+            } catch (IllegalArgumentException e) {
+                problems.add(at + ".led.defaultPattern: \"" + led.defaultPattern + "\" is not a Blinkin pattern. Use a "
+                        + "RevBlinkinLedDriver.BlinkinPattern name, e.g. CP1_2_COLOR_WAVES, LIGHT_CHASE_RED or ORANGE");
+            }
+        }
     }
 
     private static boolean knownMotor(String name) {

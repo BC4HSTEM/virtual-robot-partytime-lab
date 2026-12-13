@@ -1,5 +1,6 @@
 package org.bc4hstem.lab.workbench;
 
+import com.qualcomm.hardware.rev.RevBlinkinLedDriver;
 import com.qualcomm.robotcore.hardware.configuration.MotorType;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -682,12 +683,15 @@ public class WorkbenchApp extends Application {
         final Label servoFacts = new Label();
         final VBox servoBox;
         final GridPane flywheelBox = new GridPane();
+        final ColorPicker ledColor1 = new ColorPicker(), ledColor2 = new ColorPicker();
+        final ComboBox<String> ledPattern = new ComboBox<>();
+        final VBox ledBox;
         final RobotProfile.Mechanism original;
         final VBox box;
 
         MechanismRow(RobotProfile.Mechanism m) {
             original = m;
-            type.getItems().setAll("motor", "flywheel", "servo", "crservo");
+            type.getItems().setAll("motor", "flywheel", "servo", "crservo", "led");
             type.setValue(m.type == null ? "motor" : m.type);
             name.setText(nz(m.name));
             name.setPromptText("hardware name");
@@ -716,11 +720,30 @@ public class WorkbenchApp extends Application {
             servoFacts.setWrapText(true);
             servoFacts.setMaxWidth(320);
             servoBox = new VBox(2, new HBox(6, small("Range °"), servoRange, small("s per 60°"), servoSpeed), servoFacts);
+            RobotProfile.Led led = m.led == null ? new RobotProfile.Led() : m.led;
+            ledColor1.setValue(Color.web(led.color1));
+            ledColor2.setValue(Color.web(led.color2));
+            ledPattern.getItems().setAll(Arrays.stream(RevBlinkinLedDriver.BlinkinPattern.values()).map(Enum::name).toList());
+            ledPattern.setValue(led.defaultPattern);
+            ledPattern.setVisibleRowCount(16);
+            ledColor1.setTooltip(new Tooltip("The Blinkin's Color 1, set with its knob. Used by CP1_ and CP1_2_ patterns."));
+            ledColor2.setTooltip(new Tooltip("The Blinkin's Color 2, set with its knob. Used by CP2_ and CP1_2_ patterns."));
+            ledPattern.setTooltip(new Tooltip("What the Blinkin shows when no OpMode is running: at power-on and after STOP.\nSet it on the Blinkin itself; the code can't change it."));
+            GridPane ledGrid = new GridPane();
+            ledGrid.setHgap(6); ledGrid.setVgap(4);
+            ledGrid.addRow(0, small("Color 1"), ledColor1);
+            ledGrid.addRow(1, small("Color 2"), ledColor2);
+            ledGrid.addRow(2, small("Idle pattern"), ledPattern);
+            for (Node n : ledGrid.getChildren()) if (n instanceof Label l) l.setMinWidth(Label.USE_PREF_SIZE);
+            Label ledHint = small("Idle = no OpMode running (power-on, after STOP). Set these on the Blinkin itself.");
+            ledHint.setWrapText(true);
+            ledHint.setMaxWidth(320);
+            ledBox = new VBox(4, ledGrid, ledHint);
             Button remove = new Button("✕");
             remove.setTooltip(new Tooltip("Remove this mechanism"));
             HBox top = new HBox(6, type, name, remove);
             HBox.setHgrow(name, Priority.ALWAYS);
-            box = new VBox(4, top, motor, flywheelBox, servoBox, speed);
+            box = new VBox(4, top, motor, flywheelBox, servoBox, ledBox, speed);
             box.setPadding(new Insets(6));
             box.setStyle("-fx-background-color: #f4f6fa; -fx-background-radius: 6;");
             ChangeListener<Object> edit = (o, a, b) -> { syncVisibility(); onEdit(); };
@@ -728,6 +751,9 @@ public class WorkbenchApp extends Application {
             name.textProperty().addListener(edit);
             motor.valueProperty().addListener(edit);
             speed.textProperty().addListener(edit);
+            ledColor1.valueProperty().addListener(edit);
+            ledColor2.valueProperty().addListener(edit);
+            ledPattern.valueProperty().addListener(edit);
             for (TextField f : List.of(gear, diameter, mass, ball, servoRange, servoSpeed)) f.textProperty().addListener(edit);
             remove.setOnAction(e -> { rows.remove(this); mechanismRows.getChildren().remove(box); onEdit(); });
             for (Node n : List.of(type, name, motor, speed, gear, diameter, mass, ball)) {
@@ -747,6 +773,8 @@ public class WorkbenchApp extends Application {
             boolean isServo = "servo".equals(type.getValue());
             servoBox.setVisible(isServo); servoBox.setManaged(isServo);
             boolean isCr = "crservo".equals(type.getValue());
+            boolean isLed = "led".equals(type.getValue());
+            ledBox.setVisible(isLed); ledBox.setManaged(isLed);
             motor.setVisible(isMotor); motor.setManaged(isMotor);
             speed.setVisible(isCr); speed.setManaged(isCr);
         }
@@ -770,6 +798,12 @@ public class WorkbenchApp extends Application {
                 m.flywheel.wheelDiameterMm = parse(diameter);
                 m.flywheel.wheelMassG = parse(mass);
                 m.flywheel.ballMassG = parse(ball);
+            }
+            if ("led".equals(m.type)) {
+                m.led = new RobotProfile.Led();
+                m.led.color1 = toHex(ledColor1.getValue());
+                m.led.color2 = toHex(ledColor2.getValue());
+                m.led.defaultPattern = ledPattern.getValue();
             }
             if ("crservo".equals(m.type) && !speed.getText().isBlank()) {
                 try { m.maxDegreesPerSecond = Double.parseDouble(speed.getText().trim()); }
