@@ -60,7 +60,7 @@
   <rect x="200" y="780" width="680" height="120" rx="12" fill="#1b2740" stroke="#2a3958"/>
   <text x="228" y="826" fill="#ffffff" font-size="26" font-weight="700">Test &amp; Measure</text>
   <text x="228" y="858" fill="#c9d3e6" font-size="17">Run repeatable trials and record success rate, cycle time and points of</text>
-  <text x="228" y="882" fill="#c9d3e6" font-size="17">failure. Utilize both bench tests and field tests to dial in your results.</text>
+  <text x="228" y="882" fill="#c9d3e6" font-size="17">failure. Utilize both bench tests and field tests to dial in on your results.</text>
 
   <!-- Y -->
   <rect x="60" y="940" width="120" height="120" rx="12" fill="#f05bb5"/>
