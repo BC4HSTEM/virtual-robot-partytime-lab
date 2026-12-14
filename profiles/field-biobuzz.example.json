@@ -10,9 +10,9 @@
     "cellSpacingIn": 27.2,
     "openingHeightIn": 50,
     "tipAtPollen": 8,
-    "nectarAsPollen": 0,
-    "startPollen": 4,
-    "startNectar": 3,
+    "nectarAsPollen": 2,
+    "startPollen": 0,
+    "startNectar": 2,
     "spillOnTip": true,
     "red": {
       "x": 59.2,

@@ -48,7 +48,7 @@ class HiveGameTest {
         assertEquals(1, red.autoTips);
         assertEquals(20, red.autoPoints());
         assertEquals(0, red.cellPieces, "the CELL that came up is empty");
-        assertEquals(7 * 2, g.score().total(Alliance.BLUE), "blue's 3 starting NECTAR and 4 preloaded POLLEN score 2 each");
+        assertEquals(2 * 2, g.score().total(Alliance.BLUE), "blue's 2 starting NECTAR score 2 each");
     }
 
     @Test
@@ -66,8 +66,8 @@ class HiveGameTest {
         run(g, 1, false, AT_WALL);
         shootInto(g, Alliance.RED);
         shootInto(g, Alliance.RED);
-        assertEquals(9, g.score().of(Alliance.RED).cellPieces);
-        assertEquals(18, g.score().total(Alliance.RED));
+        assertEquals(4, g.score().of(Alliance.RED).cellPieces);
+        assertEquals(8, g.score().total(Alliance.RED));
     }
 
     @Test
@@ -92,7 +92,7 @@ class HiveGameTest {
         g.update(0.02, true, true, AT_WALL);
         run(g, 30.1, true, OUT_IN_THE_FIELD);
         assertTrue(g.score().of(Alliance.RED).leave);
-        assertEquals(3 + 7 * 2, g.score().total(Alliance.RED));
+        assertEquals(3 + 2 * 2, g.score().total(Alliance.RED));
 
         g.reset();
         run(g, 30.1, true, AT_WALL);
@@ -119,7 +119,7 @@ class HiveGameTest {
         g.update(0.02, true, false, AT_WALL);
         run(g, 120, false, parked);
         assertTrue(g.score().of(Alliance.RED).park);
-        assertEquals(5 + 7 * 2, g.score().total(Alliance.RED));
+        assertEquals(5 + 2 * 2, g.score().total(Alliance.RED));
     }
 
     @Test
@@ -131,7 +131,7 @@ class HiveGameTest {
         MatchScore.Tally red = g.score().of(Alliance.RED);
         assertTrue(red.leave);
         assertTrue(red.autoPark);
-        assertEquals(3 + 5 + 7 * 2, red.total());
+        assertEquals(3 + 5 + 2 * 2, red.total());
         assertTrue(g.clock().over());
     }
 
@@ -141,8 +141,8 @@ class HiveGameTest {
         run(g, 1.01, true, AT_WALL);
         for (int i = 0; i < 4; i++) shootInto(g, Alliance.RED);
         HiveGame.Snapshot s = g.snapshot();
-        assertEquals("AUTO 0:29     RED 20   BLUE 14", s.banner());
-        assertEquals("red: 1 TIP, 0 in CELL   blue: 0 TIPS, 7 in CELL", s.detail());
+        assertEquals("AUTO 0:29     RED 20   BLUE 4", s.banner());
+        assertEquals("red: 1 TIP, 0 in CELL   blue: 0 TIPS, 2 in CELL", s.detail());
         assertArrayEquals(new int[]{1, 0, 0, 1, 8}, s.hives()[0], "red: +1 CELL up, empty, flashing, 8 POLLEN to TIP");
     }
 }

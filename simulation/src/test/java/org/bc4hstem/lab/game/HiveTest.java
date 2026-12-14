@@ -15,12 +15,12 @@ class HiveTest {
     }
 
     @Test
-    void theStartingCellIsUpAndHoldsThreeNectarAndFourPollen() {
+    void theStartingCellIsUpAndHoldsTwoNectar() {
         Hive h = redHive();
         assertEquals(-1, h.upSide());
         assertArrayEquals(new double[]{59.2, 75.0 - 13.6}, h.upCellCenter(), 1e-9, "red's lower CELL, 27.2 / 2 in below the pivot");
-        assertEquals(3, h.nectar());
-        assertEquals(4, h.pollen(), "4 POLLEN are preloaded");
+        assertEquals(2, h.nectar());
+        assertEquals(0, h.pollen());
         assertEquals(0, h.tips());
     }
 
@@ -64,10 +64,10 @@ class HiveTest {
         assertNull(h.add(false));
         assertNull(h.add(false));
         assertEquals(1, h.pollenToTip());
-        Hive.Tip tip = h.add(false);   // 4 preloaded + 4 scored = 8
+        Hive.Tip tip = h.add(false);   // 2 NECTAR weigh 4 POLLEN, + 4 POLLEN = 8
         assertNotNull(tip);
-        assertEquals(8, tip.pollen());
-        assertEquals(3, tip.nectar());
+        assertEquals(4, tip.pollen());
+        assertEquals(2, tip.nectar());
         assertEquals(75.0 - 13.6, tip.y(), 1e-9, "spills under the CELL that turned down");
         assertEquals(1, h.upSide());
         assertEquals(0, h.pieces(), "the new upward CELL starts empty");
@@ -86,7 +86,7 @@ class HiveTest {
         for (int i = 0; i < 4; i++) h.add(false);
         h.reset();
         assertEquals(-1, h.upSide());
-        assertEquals(7, h.pieces());
+        assertEquals(2, h.pieces());
         assertEquals(0, h.tips());
     }
 
@@ -126,21 +126,18 @@ class HiveTest {
     }
 
     @Test
-    void nectarCanBeGivenAWeight() {
-        FieldSetup.Hives cfg = new FieldSetup.Hives();
-        cfg.startPollen = 0;
-        cfg.nectarAsPollen = 4.0 / 3.0;   // if NECTAR turns out to count: 3 starting NECTAR weigh 4 POLLEN
-        Hive h = new Hive(Alliance.RED, cfg, cfg.red);
-        for (int i = 0; i < 3; i++) assertNull(h.add(false));
-        assertNotNull(h.add(true), "3 + 1 NECTAR weigh 5.33 POLLEN; with 3 POLLEN that is past 8");
+    void aNectarWeighsTwoPollen() {
+        Hive h = redHive();
+        for (int i = 0; i < 2; i++) assertNull(h.add(false));
+        assertNotNull(h.add(true), "3 NECTAR weigh 6 POLLEN; with 2 POLLEN that is 8");
     }
 
     @Test
     void theDefaultsAreTheTeamRule() {
         Hive h = redHive();
-        assertEquals(4, h.pollenToTip(), "8 to TIP, 4 preloaded; NECTAR doesn't count");
-        assertEquals(7, h.pieces());
-        assertNull(h.add(true), "a NECTAR doesn't bring the TIP closer");
-        assertEquals(4, h.pollenToTip());
+        assertEquals(4, h.pollenToTip(), "8 to TIP; the 2 starting NECTAR weigh 4");
+        assertEquals(2, h.pieces());
+        assertNull(h.add(true), "a NECTAR brings the TIP 2 POLLEN closer");
+        assertEquals(2, h.pollenToTip());
     }
 }
