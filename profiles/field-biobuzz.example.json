@@ -1,0 +1,117 @@
+{
+  "$schema": "field.schema.json",
+  "game": "BioBuzz 2026-2027",
+  "ballName": "pollen",
+  "ballDiameterIn": 2.8,
+  "ballMassG": 75.0,
+  "ballColor": "#f6c945",
+  "notes": "Example for a season's field/field.json. POLLEN is 2.8 in (manual); its mass is not in the manual: weigh one. Ball spots are still the PRACTICE LAYOUT, not the official one. HIVES and LOADING ZONES are measured off the simulator's field picture.",
+  "hives": {
+    "cellSpacingIn": 27.2,
+    "openingHeightIn": 50,
+    "tipAtPieces": 6,
+    "startNectar": 3,
+    "spillOnTip": true,
+    "red": {
+      "x": 59.2,
+      "y": 75.0,
+      "cellAxis": "y",
+      "upCell": -1
+    },
+    "blue": {
+      "x": 85.0,
+      "y": 69.5,
+      "cellAxis": "y",
+      "upCell": 1
+    },
+    "notes": "Competition Manual (TU13) 9.6: pivot 43.95 in, CELL opening about 20 x 14 in, frame 49.46 x 38.95 in. Positions and CELL spacing from the field picture. Assumptions to check on a real HIVE: openingHeightIn (not in the manual) and tipAtPieces (9.6 only says 'enough')."
+  },
+  "loadingZones": {
+    "red": {
+      "x": 0,
+      "y": 96.5,
+      "width": 12,
+      "height": 22.5
+    },
+    "blue": {
+      "x": 132,
+      "y": 25,
+      "width": 12,
+      "height": 22.5
+    }
+  },
+  "balls": [
+    {
+      "x": 18,
+      "y": 36
+    },
+    {
+      "x": 23.5,
+      "y": 36
+    },
+    {
+      "x": 29,
+      "y": 36
+    },
+    {
+      "x": 115,
+      "y": 36
+    },
+    {
+      "x": 120.5,
+      "y": 36
+    },
+    {
+      "x": 126,
+      "y": 36
+    },
+    {
+      "x": 18,
+      "y": 60
+    },
+    {
+      "x": 23.5,
+      "y": 60
+    },
+    {
+      "x": 29,
+      "y": 60
+    },
+    {
+      "x": 115,
+      "y": 60
+    },
+    {
+      "x": 120.5,
+      "y": 60
+    },
+    {
+      "x": 126,
+      "y": 60
+    },
+    {
+      "x": 18,
+      "y": 84
+    },
+    {
+      "x": 23.5,
+      "y": 84
+    },
+    {
+      "x": 29,
+      "y": 84
+    },
+    {
+      "x": 115,
+      "y": 84
+    },
+    {
+      "x": 120.5,
+      "y": 84
+    },
+    {
+      "x": 126,
+      "y": 84
+    }
+  ]
+}

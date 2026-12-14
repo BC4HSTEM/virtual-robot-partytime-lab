@@ -142,4 +142,57 @@ class BallSimTest {
         assertArrayEquals(new double[]{3.5 * IN, -1 * IN, -1, 0}, s.launchFrom(0, 0, Math.PI / 2, HALF), 1e-9,
                 "robot turned to face -x: the turret turns with it");
     }
+
+    // ---- HIVES ---------------------------------------------------------------------------------------
+
+    private static BallSim hiveSim() {
+        World<Body> world = new World<>();
+        world.setGravity(World.ZERO_GRAVITY);
+        FieldSetup field = new FieldSetup();
+        field.ballDiameterIn = 2.8;
+        field.hives = new FieldSetup.Hives();
+        return new BallSim(world, field, null, () -> 0, null, null);
+    }
+
+    /** A ball dropping straight down from 55 in over a spot (Pedro inches). */
+    private static void dropOver(BallSim s, double xIn, double yIn) {
+        s.flights().add(new Flight((xIn - 72) * IN, (yIn - 72) * IN, 55 * IN, 1, 0, -Math.PI / 2, 0, 0, 1.4 * IN, 0.075));
+    }
+
+    @Test
+    void aBallDroppingIntoTheUpwardCellStaysThere() {
+        BallSim s = hiveSim();
+        org.bc4hstem.lab.game.Hive red = s.game().hive(org.bc4hstem.lab.game.Alliance.RED);
+        double[] c = red.upCellCenter();
+        dropOver(s, c[0], c[1]);
+        step(s, 60);
+        assertEquals(0, s.inAir());
+        assertEquals(0, s.onField(), "caught, not landed");
+        assertEquals(4, red.pieces(), "3 NECTAR + 1");
+    }
+
+    @Test
+    void aBallOverTheDownwardCellFallsToTheFloor() {
+        BallSim s = hiveSim();
+        double[] down = s.game().hive(org.bc4hstem.lab.game.Alliance.RED).cellCenter(1);
+        dropOver(s, down[0], down[1]);
+        step(s, 200);
+        assertEquals(0, s.inAir());
+        assertEquals(1, s.onField(), "missed: it lands like any other shot");
+    }
+
+    @Test
+    void aTipSpillsThePollenOntoTheTiles() {
+        BallSim s = hiveSim();
+        org.bc4hstem.lab.game.Hive red = s.game().hive(org.bc4hstem.lab.game.Alliance.RED);
+        double[] c = red.upCellCenter();
+        for (int i = 0; i < 3; i++) dropOver(s, c[0], c[1]);
+        step(s, 60);
+        assertEquals(1, red.tips());
+        assertEquals(3, s.onField(), "the 3 POLLEN spilled out; NECTAR isn't on the floor");
+        s.resetAtNextStep();
+        step(s, 1);
+        assertEquals(0, red.tips(), "next INIT puts the HIVE back");
+        assertEquals(0, s.onField());
+    }
 }

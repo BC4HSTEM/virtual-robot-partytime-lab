@@ -211,6 +211,19 @@ tasks.register('validateProfiles', JavaExec) {
     args profilesDir.absolutePath
 }
 
+// ./gradlew :Simulation:hiveShotTable -Plab.profile=mentors  ->  flywheel speeds that drop a ball into the upward CELL, by distance
+tasks.register('hiveShotTable', JavaExec) {
+    group = 'lab'
+    description = 'Prints a launcher distance table: flywheel ticks/s that land in the HIVE\'s upward CELL, by distance.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.game.HiveShotTable'
+    def profile = labProfileFile()
+    def field = rootProject.file(findProperty('lab.field') ?: 'field/field.json')
+    args profile ? profile.absolutePath : '-', field.isFile() ? field.absolutePath : '-'
+    // Optional: -Plab.shotBearing=-90 shoots from straight below the CELL instead of from the bottom-left (-135).
+    if (findProperty('lab.shotBearing')) args findProperty('lab.shotBearing')
+}
+
 // ./gradlew :Simulation:formatProfiles  ->  rewrites profiles in the layout the Workbench saves (no diff noise later)
 tasks.register('formatProfiles', JavaExec) {
     group = 'lab'

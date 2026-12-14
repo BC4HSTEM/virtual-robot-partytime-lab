@@ -46,7 +46,7 @@ public final class ValidateProfiles {
             try {
                 org.bc4hstem.lab.balls.FieldSetup f = new com.google.gson.Gson().fromJson(Files.readString(field), org.bc4hstem.lab.balls.FieldSetup.class);
                 List<String> problems = f.validate();
-                if (problems.isEmpty()) System.out.println("✓ field/field.json (" + f.balls.size() + " " + f.ballName + ")");
+                if (problems.isEmpty()) System.out.println("✓ field/field.json (" + f.balls.size() + " " + f.ballName + (f.hives != null ? ", 2 HIVES" : "") + ")");
                 else { bad++; System.out.println("✗ field/field.json:\n  " + String.join("\n  ", problems)); }
             } catch (RuntimeException e) {
                 bad++;

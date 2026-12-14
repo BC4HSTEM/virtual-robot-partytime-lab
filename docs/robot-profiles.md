@@ -98,6 +98,7 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 | Game pieces | on the field, intake, feeder, gate, launch and flight. See [Mechanisms](mechanisms.md#game-pieces) |
 | LEDs (REV Blinkin) | a ring on the robot: the pattern the code sets, or the Blinkin's idle pattern. See [Mechanisms](mechanisms.md#leds-rev-blinkin) |
 | Turret | turns with its motor through its gearing, encoder counts like the robot's, stalls at its hard stops, drawn on the robot and aims the launcher. See [Mechanisms](mechanisms.md#turret) |
+| HIVES and scoring | from `field/field.json`: HIVES you can shoot into and TIP, a match clock and the score. See [Mechanisms](mechanisms.md#hives-and-scoring) |
 | Other mechanisms | generic: motors have encoders and velocity control, CR servos spin |
 
 ## Placing the robot

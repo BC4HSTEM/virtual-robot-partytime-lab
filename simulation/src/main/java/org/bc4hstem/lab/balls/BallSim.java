@@ -9,6 +9,8 @@ import javafx.scene.shape.Ellipse;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
+import org.bc4hstem.lab.game.HiveGame;
+import org.bc4hstem.lab.game.HiveView;
 import org.bc4hstem.lab.mechanisms.LabTelemetry;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
@@ -63,6 +65,11 @@ public final class BallSim {
     private double feederAngleDeg;             // total turned, for drawing the rotor
     private int feederDir;                     // 1 feeding, -1 backwards, 0 stopped (last step)
 
+    private final HiveGame game;
+    private final HiveView hiveView;
+    private volatile boolean opModeStarted, opModeAutonomous;
+    private HiveGame.RobotPose lastPose;
+
     private final List<Body> fieldBalls = new ArrayList<>();
     private final List<Flight> flights = new ArrayList<>();
     private final Map<Flight, double[]> launchedFrom = new IdentityHashMap<>();
@@ -77,11 +84,12 @@ public final class BallSim {
     private volatile String loadText = "";
     /**
      * What the robot overlay draws: {x, y, heading, halfSize, wheelFraction, atSpeed, aimX, aimY, intakePower, gate,
-     * feederAngleDeg, feederDir, held, progress, launchX, launchY, launchDirX, launchDirY}.
+     * feederAngleDeg, feederDir, held, progress, launchX, launchY, launchDirX, launchDirY, aimInCell}.
      */
     private volatile double[] robotSnapshot;
     private double aimTimer;
     private double aimX = Double.NaN, aimY = Double.NaN;
+    private boolean aimInCell;
     private javafx.scene.shape.Line intakeBar, aimLine;
     private Circle launcherWheel, aimMark, gateDot;
     private Circle feederRim;
@@ -106,6 +114,8 @@ public final class BallSim {
         this.launcher = launcher;
         LabTelemetry.put("sim " + ballName + " held", () -> path == null ? 0 : path.count());
         LabTelemetry.put("sim " + ballName + " shots", () -> shots);
+        this.game = new HiveGame(field);
+        this.hiveView = new HiveView(game);
         resetToStart();
     }
 
@@ -117,6 +127,23 @@ public final class BallSim {
 
     /** Balls in the air now (for tests). */
     List<Flight> flights() { return flights; }
+
+    /** The goals and the score (an empty game if field.json has no "hives"). */
+    public HiveGame game() { return game; }
+
+    /**
+     * What the OpMode is doing, set by the robot every step: START pressed (the match clock runs) and whether
+     * it is an {@code @Autonomous} (AUTO, 0:30) or not (TELEOP, 2:00).
+     */
+    public void setOpModeState(boolean started, boolean autonomous) {
+        opModeStarted = started;
+        opModeAutonomous = autonomous;
+    }
+
+    /** STOP pressed: a period still running ends here and is scored as it stands. */
+    public synchronized void stopMatch() {
+        if (lastPose != null) game.stop(lastPose);
+    }
 
     /**
      * A turret aims the launcher: balls leave from its pivot, the way it points, instead of from
@@ -180,9 +207,24 @@ public final class BallSim {
         feederDir = feederRate > 5 ? 1 : feederRate < -5 ? -1 : 0;
         feederDegrees = 0;
 
+        double[] fwd = side("front", heading);
+        lastPose = new HiveGame.RobotPose(robotX / M_PER_IN + 72, robotY / M_PER_IN + 72, fwd[0], fwd[1], halfSizeM / M_PER_IN);
+        game.update(dt, opModeStarted, opModeAutonomous, lastPose);
+
         for (int i = flights.size() - 1; i >= 0; i--) {
             Flight f = flights.get(i);
+            double ax = f.x, ay = f.y, az = f.z;
             f.step(dt);
+            if (game.active()) {
+                HiveGame.Catch c = game.tryCatch(ax / M_PER_IN + 72, ay / M_PER_IN + 72, az / M_PER_IN,
+                        f.x / M_PER_IN + 72, f.y / M_PER_IN + 72, f.z / M_PER_IN, radiusM / M_PER_IN);
+                if (c != null) {
+                    flights.remove(i);
+                    launchedFrom.remove(f);
+                    if (c.tip() != null && c.hive().config().spillOnTip) spill(c.tip());
+                    continue;
+                }
+            }
             if (f.landed()) {
                 flights.remove(i);
                 landed(f);
@@ -202,7 +244,7 @@ public final class BallSim {
         robotSnapshot = new double[]{robotX, robotY, heading, halfSizeM, wheel, atSpeed, aimX, aimY,
                 intakePower == null ? 0 : intakePower.getAsDouble(), gateState,
                 feederAngleDeg, feederDir, path == null ? 0 : path.count(), path == null ? 0 : path.progress(),
-                from[0], from[1], from[2], from[3]};
+                from[0], from[1], from[2], from[3], aimInCell ? 1 : 0};
     }
 
     /** Where a shot would land right now, at the wheel's current speed (updated 20 times a second). */
@@ -211,15 +253,28 @@ public final class BallSim {
         if (aimTimer > 0) return;
         aimTimer = 0.05;
         aimX = aimY = Double.NaN;
+        aimInCell = false;
         if (launcher == null || cfg == null) return;
         double speed = launcher.model().exitSpeedIfShot(massKg);
         if (speed < 0.5) return;
         double[] from = launchFrom(rx, ry, heading, half);
         Flight f = new Flight(from[0], from[1], Math.max(radiusM, cfg.launchHeightIn * M_PER_IN), speed, Math.atan2(from[3], from[2]),
                 Math.toRadians(cfg.launchAngleDeg), rvx, rvy, radiusM, massKg);
-        double[] land = f.predictLanding();
+        double[] land = game.active() ? predictWithHives(f) : f.predictLanding();
         aimX = land[0];
         aimY = land[1];
+        aimInCell = land.length > 2;
+    }
+
+    /** Where a shot ends: in an upward CELL ({x, y, 1}) or on the floor ({x, y}). */
+    private double[] predictWithHives(Flight f) {
+        double r = radiusM / M_PER_IN;
+        for (int i = 0; i < 1000 && !f.landed(); i++) {
+            double ax = f.x / M_PER_IN + 72, ay = f.y / M_PER_IN + 72, az = f.z / M_PER_IN;
+            f.step(0.01);
+            if (game.wouldCatch(ax, ay, az, f.x / M_PER_IN + 72, f.y / M_PER_IN + 72, f.z / M_PER_IN, r) != null) return new double[]{f.x, f.y, 1};
+        }
+        return new double[]{f.x, f.y};
     }
 
     private boolean gateOpen() {
@@ -271,6 +326,7 @@ public final class BallSim {
 
     private void landed(Flight f) {
         double[] from = launchedFrom.remove(f);
+        if (from == null) from = new double[]{f.x, f.y};   // not launched by the robot (e.g. dropped in a test)
         double distanceIn = Math.hypot(f.x - from[0], f.y - from[1]) / M_PER_IN;
         boolean inField = Math.abs(f.x) < HALF_FIELD_M - radiusM && Math.abs(f.y) < HALF_FIELD_M - radiusM;
         System.out.printf("Partytime lab: %s landed %s (%.0f, %.0f) Pedro in: %.0f in away, %.2f s in the air, highest %.0f in%n",
@@ -279,6 +335,22 @@ public final class BallSim {
         if (inField) {
             Body b = addFieldBall(f.x, f.y);
             b.setLinearVelocity(f.vx * 0.3, f.vy * 0.3);   // a soft ball doesn't bounce or roll far
+        }
+    }
+
+    /**
+     * A TIP: the POLLEN in the CELL that turned down falls onto the tiles under it, spread out a little.
+     * NECTAR isn't simulated on the floor.
+     */
+    private void spill(org.bc4hstem.lab.game.Hive.Tip tip) {
+        for (int k = 0; k < tip.pollen(); k++) {
+            double a = 2 * Math.PI * k / Math.max(1, tip.pollen()) + 0.4, r = (3 + 2.5 * (k % 3)) * M_PER_IN;
+            Body b = addFieldBall((tip.x() - 72) * M_PER_IN + Math.cos(a) * r, (tip.y() - 72) * M_PER_IN + Math.sin(a) * r);
+            b.setLinearVelocity(Math.cos(a) * 0.5, Math.sin(a) * 0.5);
+        }
+        if (tip.pollen() + tip.nectar() > 0) {
+            System.out.printf("Partytime lab: %d %s spilled onto the tiles%s%n", tip.pollen(), ballName,
+                    tip.nectar() > 0 ? " and " + tip.nectar() + " NECTAR (NECTAR isn't simulated on the floor)" : "");
         }
     }
 
@@ -299,6 +371,7 @@ public final class BallSim {
         fieldBalls.clear();
         flights.clear();
         launchedFrom.clear();
+        game.reset();
         for (FieldSetup.Spot s : field.balls) addFieldBall((s.x - 72) * M_PER_IN, (s.y - 72) * M_PER_IN);
         if (path != null) path.reset(cfg.preload);
         shots = 0;
@@ -340,6 +413,7 @@ public final class BallSim {
 
     /** Draws the balls. {@code robotX/Y} are the robot's center in pixels on the field pane, for the load label. */
     public void updateDisplay(Pane fieldPane, double robotPixelX, double robotPixelY) {
+        hiveView.draw(fieldPane);
         Color color = Color.web(field.ballColor);
         double rPx = radiusM * VirtualField.PIXELS_PER_METER;
         double[][] onField = fieldSnapshot, air = airSnapshot;
@@ -475,6 +549,7 @@ public final class BallSim {
             aimLine.setStartX(lx + d[0] * tip); aimLine.setStartY(ly - d[1] * tip);
             aimLine.setEndX(px(r[6])); aimLine.setEndY(py(r[7]));
             aimMark.setCenterX(px(r[6])); aimMark.setCenterY(py(r[7]));
+            aimMark.setStroke(r[18] > 0 ? GOOD : Color.WHITE);   // green: this shot drops into an upward CELL
             aimLine.toFront();
             aimMark.toFront();
         }

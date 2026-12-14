@@ -58,6 +58,218 @@
           }
         }
       }
+    },
+    "hives": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The BioBuzz HIVES (goals). Leave out for a field without goals. Sizes from the Competition Manual 9.6, positions from the simulator's field picture; fields marked assumption are in neither.",
+      "properties": {
+        "pivotHeightIn": {
+          "type": "number",
+          "default": 43.95,
+          "description": "Pivot axis height above the tiles (manual 9.6.1). Drawn only"
+        },
+        "cellSpacingIn": {
+          "type": "number",
+          "default": 27.2,
+          "description": "Center to center distance between the two CELLS of a HIVE seen from above: 27.2 in on the field picture (manual 9.6.2 says 'about 18.8 in apart')"
+        },
+        "openingWidthIn": {
+          "type": "number",
+          "default": 20,
+          "description": "CELL opening across the HIVE (manual 9.6.2)"
+        },
+        "openingLengthIn": {
+          "type": "number",
+          "default": 14,
+          "description": "CELL opening along the HIVE (manual 9.6.2: 14 in 'tall')"
+        },
+        "openingHeightIn": {
+          "type": "number",
+          "default": 50,
+          "description": "Assumption, not in the manual: height of the upward CELL's opening above the tiles. A ball must come down through it"
+        },
+        "tipAtPieces": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 6,
+          "description": "Assumption, not in the manual (9.6 says 'enough'): the HIVE TIPS when its upward CELL holds this many pieces, starting NECTAR included"
+        },
+        "startNectar": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 3,
+          "description": "NECTAR in each upward CELL at the start (manual 10.3.1)"
+        },
+        "spillOnTip": {
+          "type": "boolean",
+          "default": true,
+          "description": "Assumption: on a TIP the CELL that turns down spills its pieces onto the tiles under it (G409)"
+        },
+        "frameWidthIn": {
+          "type": "number",
+          "default": 49.46,
+          "description": "Frame width at its base (manual 9.6.1). Drawn only"
+        },
+        "frameDepthIn": {
+          "type": "number",
+          "default": 38.95,
+          "description": "Frame depth at its base (manual 9.6.1). Drawn only"
+        },
+        "red": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144,
+              "default": 59.2
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144,
+              "default": 75.0
+            },
+            "cellAxis": {
+              "enum": [
+                "x",
+                "y"
+              ],
+              "default": "y",
+              "description": "The line the two CELLS lie on: x (left-right on screen) or y (up-down)"
+            },
+            "upCell": {
+              "enum": [
+                -1,
+                1
+              ],
+              "default": -1,
+              "description": "Which CELL is up at the start: -1 toward smaller x (or y), 1 toward larger"
+            }
+          }
+        },
+        "blue": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144,
+              "default": 85.0
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144,
+              "default": 69.5
+            },
+            "cellAxis": {
+              "enum": [
+                "x",
+                "y"
+              ],
+              "default": "y",
+              "description": "The line the two CELLS lie on: x (left-right on screen) or y (up-down)"
+            },
+            "upCell": {
+              "enum": [
+                -1,
+                1
+              ],
+              "default": 1,
+              "description": "Which CELL is up at the start: -1 toward smaller x (or y), 1 toward larger"
+            }
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "loadingZones": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where each alliance PARKS (manual 9.3: about 23 x 11 in). Field picture: red x 0-12, y 96.5-119; blue x 132-144, y 25-47.5. Leave out and PARK isn't scored.",
+      "properties": {
+        "red": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "description": "Rectangle on the tiles, Pedro inches: corner (x, y), width along x, height along y",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            }
+          }
+        },
+        "blue": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "description": "Rectangle on the tiles, Pedro inches: corner (x, y), width along x, height along y",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 144
+            }
+          }
+        }
+      }
     }
   }
 }
