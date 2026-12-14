@@ -53,6 +53,7 @@
         "gateOpenBelow": { "type": ["number", "null"] },
         "launcher": { "type": ["string", "null"], "default": "launcher", "description": "A flywheel mechanism" },
         "launchSide": { "$ref": "#/$defs/side" },
+        "turret": { "type": ["string", "null"], "default": null, "description": "A turret mechanism that aims the launcher: pieces leave from its pivot, the way it points, instead of out of launchSide. Leave out for no turret" },
         "launchAngleDeg": { "type": "number", "minimum": 0, "maximum": 90, "default": 45 },
         "launchHeightIn": { "type": "number", "minimum": 0, "maximum": 48, "default": 12 }
       }
@@ -64,7 +65,7 @@
         "type": "object",
         "required": ["type", "name"],
         "properties": {
-          "type": { "enum": ["motor", "flywheel", "servo", "crservo", "led"] },
+          "type": { "enum": ["motor", "flywheel", "servo", "crservo", "led", "turret"] },
           "name": { "type": "string", "description": "Hardware name, e.g. launcher" },
           "motorType": { "$ref": "#/$defs/motorType" },
           "maxDegreesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
@@ -89,6 +90,19 @@
               "color1": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "default": "#ff8a3d", "description": "The Blinkin's Color 1, set with its knob. Used by the CP1 and CP1_2 patterns" },
               "color2": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "default": "#3ddc97", "description": "The Blinkin's Color 2, set with its knob. Used by the CP2 and CP1_2 patterns" },
               "defaultPattern": { "type": "string", "default": "CP1_2_COLOR_WAVES", "description": "What the Blinkin shows when no OpMode is running: a RevBlinkinLedDriver.BlinkinPattern name" }
+            }
+          },
+          "turret": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "For type turret (needs motorType, e.g. Gobilda192 for a goBILDA 312 RPM). Angles seen from above: 0 = straight ahead, counter-clockwise (left) positive; positive power with direction FORWARD turns it counter-clockwise. Measure these on the real robot",
+            "properties": {
+              "gearRatio": { "type": "number", "exclusiveMinimum": 0, "maximum": 100, "default": 4, "description": "Motor turns per turret turn, e.g. 4 for 4:1. Ticks per turret degree = motor ticks/rev x gearRatio / 360" },
+              "minAngleDeg": { "type": "number", "minimum": -360, "maximum": 0, "default": -180, "description": "Hard stop on the right (clockwise) side, degrees. The motor stalls here" },
+              "maxAngleDeg": { "type": "number", "minimum": 0, "maximum": 360, "default": 180, "description": "Hard stop on the left (counter-clockwise) side, degrees. The motor stalls here" },
+              "offsetXIn": { "type": "number", "minimum": -9, "maximum": 9, "default": 0, "description": "Pivot from the robot's center, inches: + forward" },
+              "offsetYIn": { "type": "number", "minimum": -9, "maximum": 9, "default": 0, "description": "Pivot from the robot's center, inches: + left" },
+              "startAngleDeg": { "type": "number", "default": 0, "description": "Where it points when the simulator starts and after STOP, degrees. Between the hard stops" }
             }
           },
           "notes": { "type": "string" }

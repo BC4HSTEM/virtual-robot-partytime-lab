@@ -30,7 +30,7 @@ public final class ProfileLoader {
     public static final List<String> WHEELS = List.of("frontLeft", "frontRight", "backLeft", "backRight");
     public static final Set<String> DRIVETRAINS = Set.of("mecanum");
     public static final Set<String> LOCALIZERS = Set.of("pinpoint", "none");
-    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo", "led");
+    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo", "led", "turret");
 
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -139,9 +139,10 @@ public final class ProfileLoader {
                 else { at = at + " (\"" + m.name + "\")"; claim(m.name, at + ".name", names, problems); }
                 if (m.type == null) problems.add(at + ".type: missing (use " + MECHANISMS + ")");
                 else if (!oneOf(MECHANISMS, m.type)) problems.add(at + ".type: \"" + m.type + "\" is not supported (use " + MECHANISMS + ")");
-                if ("motor".equals(m.type) || "flywheel".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
+                if ("motor".equals(m.type) || "flywheel".equals(m.type) || "turret".equals(m.type)) checkMotorType(at + ".motorType", m.motorType, problems);
                 if ("flywheel".equals(m.type)) checkFlywheel(at, m, problems);
                 if ("led".equals(m.type)) checkLed(at, m.led, problems);
+                if ("turret".equals(m.type)) checkTurret(at, m.turret, problems);
                 if (m.maxDegreesPerSecond != null && m.maxDegreesPerSecond <= 0) problems.add(at + ".maxDegreesPerSecond: must be positive");
                 if (m.rangeDegrees != null && !(m.rangeDegrees > 0 && m.rangeDegrees <= 3600)) problems.add(at + ".rangeDegrees: degrees between position 0 and 1, e.g. 270");
                 if (m.secondsPer60Degrees != null && !(m.secondsPer60Degrees > 0 && m.secondsPer60Degrees <= 5)) problems.add(at + ".secondsPer60Degrees: from the servo's spec sheet, e.g. 0.14");
@@ -167,6 +168,7 @@ public final class ProfileLoader {
         mechanismOfType(p, "balls.feeder", b.feeder, Set.of("crservo", "motor"), problems);
         mechanismOfType(p, "balls.gate", b.gate, Set.of("servo"), problems);
         mechanismOfType(p, "balls.launcher", b.launcher, Set.of("flywheel"), problems);
+        mechanismOfType(p, "balls.turret", b.turret, Set.of("turret"), problems);
         if (b.gate != null && (b.gateOpenAbove == null) == (b.gateOpenBelow == null)) {
             problems.add("balls.gate: give exactly one of gateOpenAbove or gateOpenBelow");
         }
@@ -215,6 +217,20 @@ public final class ProfileLoader {
                         + "RevBlinkinLedDriver.BlinkinPattern name, e.g. CP1_2_COLOR_WAVES, LIGHT_CHASE_RED or ORANGE");
             }
         }
+    }
+
+    private static void checkTurret(String at, RobotProfile.Turret t, List<String> problems) {
+        if (t == null) return;   // defaults
+        if (!(t.gearRatio > 0 && t.gearRatio <= 100)) problems.add(at + ".turret.gearRatio: motor turns per turret turn, between 0 and 100 (e.g. 4 for 4:1)");
+        if (!(t.minAngleDeg >= -360 && t.minAngleDeg <= 0)) problems.add(at + ".turret.minAngleDeg: the clockwise hard stop, between -360 and 0 degrees (e.g. -180)");
+        if (!(t.maxAngleDeg >= 0 && t.maxAngleDeg <= 360)) problems.add(at + ".turret.maxAngleDeg: the counter-clockwise hard stop, between 0 and 360 degrees (e.g. 180)");
+        if (!(t.maxAngleDeg > t.minAngleDeg)) problems.add(at + ".turret: maxAngleDeg must be bigger than minAngleDeg");
+        if (!(t.startAngleDeg >= t.minAngleDeg && t.startAngleDeg <= t.maxAngleDeg)) {
+            problems.add(at + ".turret.startAngleDeg: must be between the hard stops (" + t.minAngleDeg + " and " + t.maxAngleDeg + ")");
+        }
+        double half = 9;   // the simulator robot is 18 in square
+        if (!(Math.abs(t.offsetXIn) <= half)) problems.add(at + ".turret.offsetXIn: inches forward of the robot's center, between -" + (int) half + " and " + (int) half);
+        if (!(Math.abs(t.offsetYIn) <= half)) problems.add(at + ".turret.offsetYIn: inches left of the robot's center, between -" + (int) half + " and " + (int) half);
     }
 
     private static boolean knownMotor(String name) {

@@ -10,7 +10,7 @@ The simulator stands in for your robot's mechanisms so the same TeamCode runs on
 | Feeder / windmill (CR servo) | ✅ feeds one piece per slot, drawn as a turning windmill with the pieces it holds. Spins at a fixed top speed (no load model yet) |
 | Intake | ✅ picks up a piece that touches it. Motor load and jams come later |
 | LEDs (REV Blinkin) | ✅ a ring on the robot shows the pattern your code sets, or the Blinkin's idle pattern when none is set |
-| Turret | planned |
+| Turret | ✅ a motor turns it through its gearing; the encoder counts like the real one; hard stops stall the motor. Drawn on the robot, and it aims the launcher |
 
 ## Flywheel
 
@@ -116,6 +116,87 @@ The simulator works the same way. The robot gets a ring of LEDs:
 
 Copy these from the real Blinkin so the simulator matches the robot. Each pattern has the right colors and the right kind of movement (chase, scanner, breath, waves, sparkle), but the speeds are close, not exact.
 
+## Turret
+
+![Turret at INIT (straight ahead), turned 60° left by a PD loop with the flywheel at speed, and pushed into its clockwise hard stop at -150°](assets/sim-turret.png)
+
+A turret is a motor that turns the launcher left and right. Robot code drives it with `setPower` and reads where it is with `getCurrentPosition()`, the way the season's `Turret.java` does:
+
+```java
+DcMotorEx turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
+turretMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+...
+double currentTurretDeg = turretMotor.getCurrentPosition() / TICKS_PER_DEGREE;
+turretMotor.setPower(Range.clip(error * kP + derivative * kD, -0.8, 0.8));
+```
+
+Give the mechanism the type `turret`, a `motorType`, and a `turret` block:
+
+```json
+{ "type": "turret", "name": "turretMotor", "motorType": "Gobilda192",
+  "turret": { "gearRatio": 4, "minAngleDeg": -180, "maxAngleDeg": 180, "offsetXIn": -3.5, "offsetYIn": 0 } }
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `motorType` | The motor. `Gobilda192` is the goBILDA 312 RPM (19.2:1) | needed |
+| `gearRatio` (in the `turret` block) | Motor turns per turret turn. 4 = the motor turns 4 times for one turret turn | 4 |
+| `minAngleDeg`, `maxAngleDeg` | **Hard stops**: where the turret physically can't turn any further, right (clockwise) and left (counter-clockwise) | -180, 180 |
+| `offsetXIn`, `offsetYIn` | Where the turret's pivot is, inches from the robot's center: X forward, Y left. Same as `TURRET_OFFSET_X/Y` in the code | 0, 0 |
+| `startAngleDeg` | Where it points at the start and after STOP | 0 (straight ahead) |
+
+### Angles and encoder ticks
+
+Angles are seen from above. **0° is straight ahead, and counter-clockwise (to the robot's left) is positive**, the same way Pedro measures headings and the same as the angle robot code gets from `Math.atan2`. Positive power with direction FORWARD turns the turret left, and `getCurrentPosition()` counts up.
+
+How far the turret has turned is the motor's turn divided by the gear ratio:
+
+```
+ticks per turret degree = motor ticks per turn × gearRatio ÷ 360
+                        = 537.7 × 4 ÷ 360 = 5.97        (goBILDA 312 RPM, 4:1)
+turret angle            = start angle + getCurrentPosition() ÷ ticks per turret degree
+```
+
+That's the code's `TICKS_PER_DEGREE`. The Workbench shows the number for your settings, and the simulator prints it at startup:
+```
+Partytime lab: turretMotor is a turret: 537.6 ticks/rev × 4 gear ratio ÷ 360 = 5.973 ticks per turret degree; hard stops -180° and 180°, starts at 0°
+```
+(The simulator's goBILDA 312 RPM model counts 537.6 ticks per turn, the robot code says 537.7. That's 0.02%, well under a degree over a full turret turn.)
+
+### What the simulator does
+
+| On the robot | In the simulator |
+|---|---|
+| `STOP_AND_RESET_ENCODER` zeroes the count where the turret is now | the same. The turret doesn't move, only the count starts again from 0 |
+| `RUN_WITHOUT_ENCODER` + `setPower` turns it | the same. At full power a goBILDA 312 RPM on 4:1 turns about 420° per second |
+| A hard stop stops it, and the motor stalls | the turret stops at `minAngleDeg` / `maxAngleDeg`. The encoder stops counting, the barrel turns red, and the console says so once |
+| Soft limits in the code (e.g. ±135°) | up to your code, as on the robot. Keep them inside the hard stops |
+
+The robot drawing shows the turret at its pivot: a disc and a barrel that turn with it. The barrel is grey when still, orange while turning and red against a hard stop. The dashed arc shows how far it can turn.
+
+**After STOP** the turret goes back to `startAngleDeg`, as if someone turned it back by hand before the next match. On the real robot, check that it points straight ahead before INIT: the code zeroes the encoder wherever the turret is.
+
+FTC Dashboard graphs also get `sim turretMotor deg`, the turret's real angle. Compare it with the angle your code thinks it has.
+
+### Aiming the launcher
+
+In the profile's `"balls"` section, `"turret": "turretMotor"` says the turret carries the launcher. Pieces then leave from the turret's pivot, the way it points, instead of out of `launchSide`. The launcher wheel is drawn on the turret, and the dashed aim line starts at the barrel's tip. Leave `turret` out and nothing changes.
+
+### Try this
+
+1. Run an OpMode that aims at the hive and drive around. Does the barrel keep pointing at it?
+2. Change the code's soft limit from ±135° to ±200°. What happens when the target is behind the robot?
+3. Set `gearRatio` to 5 in the profile but leave the code at 4. Where does the turret really point when the code thinks it is at 90°?
+
+### Limits (for now)
+
+- The turret has no weight: it reaches full speed at once and stops at once. Real turrets overshoot a little, so a PD loop tuned in the simulator may need a bigger kD on the robot.
+- The hard stops don't bounce, and a stalled motor draws no current in the simulator.
+- Only the first turret on a robot is drawn.
+
 ## Game pieces
 
 ![Simulator with pollen on the field and two in the air](assets/sim-balls.png)
@@ -141,12 +222,13 @@ Pieces live in two files:
 | `feeder`, `degreesPerBall` | CR servo or motor that moves pieces to the launcher; one piece per this many degrees turned forward (360 ÷ slots) | `windMill`, 90 |
 | `gate`, `gateOpenAbove` / `gateOpenBelow` | Servo that must be open, using its *real* (lagging) position; `null` for no gate | `pusher`, above 0.5 |
 | `launcher`, `launchSide`, `launchAngleDeg`, `launchHeightIn` | Flywheel that launches; which side; hood angle; height pieces leave from | `launcher`, front, 45°, 12 in |
+| `turret` | A `turret` mechanism that aims the launcher: pieces leave from its pivot, the way it points, instead of out of `launchSide`. See [Turret](#turret) | none |
 
 **Seeing the parts.** The simulator draws the game-piece parts on top of the robot:
 
 | Drawing | Meaning |
 |---|---|
-| Wheel on the launch side | the launcher: grey stopped, orange spinning, green at its target speed |
+| Wheel on the launch side (or on the turret) | the launcher: grey stopped, orange spinning, green at its target speed |
 | Dashed line and ring | where a shot would land right now, at the wheel's current speed and the robot's motion |
 | Bar on the intake side | the intake roller: dark off, green pulling in, red spitting out |
 | Dot next to the launcher | the gate (pusher): green open, red closed |

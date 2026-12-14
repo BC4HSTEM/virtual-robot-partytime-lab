@@ -13,6 +13,8 @@ import org.bc4hstem.lab.mechanisms.LabTelemetry;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
 import org.bc4hstem.lab.mechanisms.servo.LabServo;
+import org.bc4hstem.lab.mechanisms.turret.TurretModel;
+import org.bc4hstem.lab.mechanisms.turret.TurretView;
 import org.bc4hstem.lab.profile.RobotProfile;
 import org.dyn4j.collision.CategoryFilter;
 import org.dyn4j.dynamics.Body;
@@ -55,6 +57,8 @@ public final class BallSim {
     private final DoubleSupplier intakePower;  // logical power, or null
     private final LabServo gate;
     private final FlywheelMotor launcher;
+    private DoubleSupplier turretAngleDeg;     // null: balls leave from cfg.launchSide
+    private double turretForwardM, turretLeftM;
     private double feederDegrees;              // since the last step
     private double feederAngleDeg;             // total turned, for drawing the rotor
     private int feederDir;                     // 1 feeding, -1 backwards, 0 stopped (last step)
@@ -73,7 +77,7 @@ public final class BallSim {
     private volatile String loadText = "";
     /**
      * What the robot overlay draws: {x, y, heading, halfSize, wheelFraction, atSpeed, aimX, aimY, intakePower, gate,
-     * feederAngleDeg, feederDir, held, progress}.
+     * feederAngleDeg, feederDir, held, progress, launchX, launchY, launchDirX, launchDirY}.
      */
     private volatile double[] robotSnapshot;
     private double aimTimer;
@@ -110,6 +114,38 @@ public final class BallSim {
     public int onField() { return fieldBalls.size(); }
 
     public int inAir() { return flights.size(); }
+
+    /** Balls in the air now (for tests). */
+    List<Flight> flights() { return flights; }
+
+    /**
+     * A turret aims the launcher: balls leave from its pivot, the way it points, instead of from
+     * {@code launchSide}.
+     *
+     * @param angleDeg        the turret's angle now: 0 = straight ahead, counter-clockwise positive
+     * @param offsetForwardIn pivot, inches forward of the robot's center
+     * @param offsetLeftIn    pivot, inches left of the robot's center
+     */
+    public void setTurret(DoubleSupplier angleDeg, double offsetForwardIn, double offsetLeftIn) {
+        turretAngleDeg = angleDeg;
+        turretForwardM = offsetForwardIn * M_PER_IN;
+        turretLeftM = offsetLeftIn * M_PER_IN;
+    }
+
+    /**
+     * Where a launched ball starts and which way it goes: {x, y, dirX, dirY} (metres, unit vector, field frame).
+     * With a turret: from its pivot, the way it points. Without: from the middle of the launch side.
+     */
+    double[] launchFrom(double rx, double ry, double heading, double half) {
+        if (turretAngleDeg == null) {
+            double[] dir = side(cfg.launchSide, heading);
+            return new double[]{rx + dir[0] * (half + radiusM), ry + dir[1] * (half + radiusM), dir[0], dir[1]};
+        }
+        double[] fwd = side("front", heading), left = side("left", heading);
+        double[] d = TurretModel.robotDirection(turretAngleDeg.getAsDouble());
+        return new double[]{rx + fwd[0] * turretForwardM + left[0] * turretLeftM, ry + fwd[1] * turretForwardM + left[1] * turretLeftM,
+                d[0] * fwd[0] + d[1] * left[0], d[0] * fwd[1] + d[1] * left[1]};
+    }
 
     /** The feeder turned this many degrees (positive = feeding). Called by the robot every step. */
     public void addFeederDegrees(double degrees) { feederDegrees += degrees; feederAngleDeg += degrees; }
@@ -162,9 +198,11 @@ public final class BallSim {
             atSpeed = target != 0 && Math.abs(m.ticksPerSecond() - target) <= Math.abs(target) * 0.02 ? 1 : 0;
         }
         double gateState = gate == null || cfg == null ? -1 : gateOpen() ? 1 : 0;
+        double[] from = cfg == null ? new double[]{Double.NaN, Double.NaN, 0, 1} : launchFrom(robotX, robotY, heading, halfSizeM);
         robotSnapshot = new double[]{robotX, robotY, heading, halfSizeM, wheel, atSpeed, aimX, aimY,
                 intakePower == null ? 0 : intakePower.getAsDouble(), gateState,
-                feederAngleDeg, feederDir, path == null ? 0 : path.count(), path == null ? 0 : path.progress()};
+                feederAngleDeg, feederDir, path == null ? 0 : path.count(), path == null ? 0 : path.progress(),
+                from[0], from[1], from[2], from[3]};
     }
 
     /** Where a shot would land right now, at the wheel's current speed (updated 20 times a second). */
@@ -176,9 +214,8 @@ public final class BallSim {
         if (launcher == null || cfg == null) return;
         double speed = launcher.model().exitSpeedIfShot(massKg);
         if (speed < 0.5) return;
-        double[] dir = side(cfg.launchSide, heading);
-        Flight f = new Flight(rx + dir[0] * (half + radiusM), ry + dir[1] * (half + radiusM),
-                Math.max(radiusM, cfg.launchHeightIn * M_PER_IN), speed, Math.atan2(dir[1], dir[0]),
+        double[] from = launchFrom(rx, ry, heading, half);
+        Flight f = new Flight(from[0], from[1], Math.max(radiusM, cfg.launchHeightIn * M_PER_IN), speed, Math.atan2(from[3], from[2]),
                 Math.toRadians(cfg.launchAngleDeg), rvx, rvy, radiusM, massKg);
         double[] land = f.predictLanding();
         aimX = land[0];
@@ -223,9 +260,9 @@ public final class BallSim {
     private void launch(double rx, double ry, double heading, double rvx, double rvy, double half) {
         FlywheelModel.Shot shot = launcher == null ? null : launcher.shoot();
         double speed = shot == null ? 0.5 : shot.exitSpeedMps();
-        double[] dir = side(cfg.launchSide, heading);
-        double x = rx + dir[0] * (half + radiusM), y = ry + dir[1] * (half + radiusM);
-        Flight f = new Flight(x, y, Math.max(radiusM, cfg.launchHeightIn * M_PER_IN), speed, Math.atan2(dir[1], dir[0]),
+        double[] from = launchFrom(rx, ry, heading, half);
+        double x = from[0], y = from[1];
+        Flight f = new Flight(x, y, Math.max(radiusM, cfg.launchHeightIn * M_PER_IN), speed, Math.atan2(from[3], from[2]),
                 Math.toRadians(cfg.launchAngleDeg), rvx, rvy, radiusM, massKg);
         flights.add(f);
         launchedFrom.put(f, new double[]{x, y});
@@ -414,12 +451,17 @@ public final class BallSim {
 
         drawFeeder(fieldPane, r, cx, cy, halfPx, heading);
 
-        // launcher: a wheel at its edge, and the aim
+        // launcher: a wheel at its edge (or on the turret), and the aim
         boolean hasLauncher = cfg.launcher != null && launcher != null;
         launcherWheel.setVisible(hasLauncher);
-        double[] d = side(cfg.launchSide, heading);
+        boolean onTurret = turretAngleDeg != null && !Double.isNaN(r[14]);
+        double[] d = onTurret ? new double[]{r[16], r[17]} : side(cfg.launchSide, heading);
+        // on a turret: a smaller wheel on its pivot, so the barrel shows; the aim starts at the barrel's tip
+        launcherWheel.setRadius((onTurret ? 1.8 : 2.4) * VirtualField.PIXELS_PER_INCH);
         double wr = launcherWheel.getRadius();
-        double lx = cx + d[0] * (halfPx - wr - 2), ly = cy - d[1] * (halfPx - wr - 2);
+        double lx = onTurret ? px(r[14]) : cx + d[0] * (halfPx - wr - 2);
+        double ly = onTurret ? py(r[15]) : cy - d[1] * (halfPx - wr - 2);
+        double tip = onTurret ? TurretView.BARREL_IN * VirtualField.PIXELS_PER_INCH : 0;
         if (hasLauncher) {
             launcherWheel.setCenterX(lx);
             launcherWheel.setCenterY(ly);
@@ -430,7 +472,7 @@ public final class BallSim {
         aimLine.setVisible(aiming);
         aimMark.setVisible(aiming);
         if (aiming) {
-            aimLine.setStartX(lx); aimLine.setStartY(ly);
+            aimLine.setStartX(lx + d[0] * tip); aimLine.setStartY(ly - d[1] * tip);
             aimLine.setEndX(px(r[6])); aimLine.setEndY(py(r[7]));
             aimMark.setCenterX(px(r[6])); aimMark.setCenterY(py(r[7]));
             aimLine.toFront();
@@ -482,14 +524,27 @@ public final class BallSim {
         for (Circle b : feederBalls) b.setVisible(false);
         if (!show) return;
 
-        // Between the gate and the intake: shift the windmill away from the launcher until it clears the gate dot.
-        double rimR = halfPx * 0.36;
-        double[] launch = side(cfg.launchSide, heading);
-        double wr = launcherWheel == null ? 0 : launcherWheel.getRadius();
-        double gateFromCenter = halfPx - 2 * wr - 8;          // where drawRobotParts puts the gate dot
-        double shift = Math.min(0, gateFromCenter - rimR - 4);
-        cx += launch[0] * shift;
-        cy -= launch[1] * shift;
+        double rimR;
+        double[] launch;   // from the windmill toward the launcher, field frame
+        if (turretAngleDeg != null && !Double.isNaN(r[14])) {
+            // Out of the turret's way: toward the front edge if the turret sits at the back, else toward the back.
+            rimR = halfPx * 0.28;
+            double[] fwd = side("front", heading);
+            double away = turretForwardM <= 0 ? 1 : -1;
+            double along = away * (halfPx - rimR - 4);
+            cx += fwd[0] * along;
+            cy -= fwd[1] * along;
+            launch = new double[]{-away * fwd[0], -away * fwd[1]};
+        } else {
+            // Between the gate and the intake: shift the windmill away from the launcher until it clears the gate dot.
+            rimR = halfPx * 0.36;
+            launch = side(cfg.launchSide, heading);
+            double wr = launcherWheel == null ? 0 : launcherWheel.getRadius();
+            double gateFromCenter = halfPx - 2 * wr - 8;          // where drawRobotParts puts the gate dot
+            double shift = Math.min(0, gateFromCenter - rimR - 4);
+            cx += launch[0] * shift;
+            cy -= launch[1] * shift;
+        }
         Color color = r[11] > 0 ? GOOD : r[11] < 0 ? BAD : IDLE;
         feederRim.setCenterX(cx); feederRim.setCenterY(cy); feederRim.setRadius(rimR);
         feederRim.setStroke(color);

@@ -101,7 +101,7 @@ public class WorkbenchApp extends Application {
     private final TextField ballsCapacity = new TextField(), ballsPreload = new TextField(), ballsPerDeg = new TextField(),
             ballsAngle = new TextField(), ballsHeight = new TextField(), ballsIntakeWidth = new TextField(), ballsGateAt = new TextField();
     private final ComboBox<String> ballsIntake = new ComboBox<>(), ballsFeeder = new ComboBox<>(), ballsGate = new ComboBox<>(),
-            ballsLauncher = new ComboBox<>(), ballsIntakeSide = new ComboBox<>(), ballsLaunchSide = new ComboBox<>(), ballsGateWay = new ComboBox<>();
+            ballsLauncher = new ComboBox<>(), ballsTurret = new ComboBox<>(), ballsIntakeSide = new ComboBox<>(), ballsLaunchSide = new ComboBox<>(), ballsGateWay = new ComboBox<>();
     private static final String NONE = "(none)";
 
     private final Canvas plot = new Canvas(700, 240);
@@ -239,7 +239,7 @@ public class WorkbenchApp extends Application {
         batteryField.textProperty().addListener(edit);
         ballsOn.selectedProperty().addListener(edit);
         for (TextField f : List.of(ballsCapacity, ballsPreload, ballsPerDeg, ballsAngle, ballsHeight, ballsIntakeWidth, ballsGateAt)) f.textProperty().addListener(edit);
-        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsIntakeSide, ballsLaunchSide, ballsGateWay)) c.valueProperty().addListener(edit);
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret, ballsIntakeSide, ballsLaunchSide, ballsGateWay)) c.valueProperty().addListener(edit);
 
         ScrollPane scroll = new ScrollPane(g);
         formScroll = scroll;
@@ -252,7 +252,7 @@ public class WorkbenchApp extends Application {
         ballsGrid.setHgap(6);
         ballsGrid.setVgap(5);
         for (TextField f : List.of(ballsCapacity, ballsPreload, ballsPerDeg, ballsAngle, ballsHeight, ballsIntakeWidth, ballsGateAt)) f.setPrefWidth(60);
-        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher)) c.setPrefWidth(100);
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret)) c.setPrefWidth(100);
         for (ComboBox<String> c : List.of(ballsIntakeSide, ballsLaunchSide)) c.setPrefWidth(78);
         ballsGateWay.setPrefWidth(82);
         ballsGrid.getColumnConstraints().addAll(new javafx.scene.layout.ColumnConstraints(52), new javafx.scene.layout.ColumnConstraints(100),
@@ -269,7 +269,9 @@ public class WorkbenchApp extends Application {
         ballsGateAt.setPrefWidth(60);
         ballsGateWay.setTooltip(new Tooltip("Open when the servo is above (or below) this position."));
         ballsGrid.addRow(r++, small("Launcher"), ballsLauncher, small("out the"), ballsLaunchSide);
+        ballsGrid.addRow(r++, small("Turret"), ballsTurret);
         ballsGrid.addRow(r, small("Angle °"), ballsAngle, small("Height in"), ballsHeight);
+        ballsTurret.setTooltip(new Tooltip("Turret that aims the launcher. Pieces then leave from its pivot, the way it points,\ninstead of out of the launch side. (none) = no turret."));
         ballsIntakeWidth.setTooltip(new Tooltip("Width of the intake opening, inches."));
         ballsIntake.setTooltip(new Tooltip("Motor that picks game pieces up. Positive power pulls them in."));
         ballsFeeder.setTooltip(new Tooltip("Moves pieces to the launcher, one per \"°/ball\" of forward turning (360 ÷ slots)."));
@@ -296,6 +298,7 @@ public class WorkbenchApp extends Application {
         ballsGateAt.setText(num(b.gateOpenBelow != null ? b.gateOpenBelow : b.gateOpenAbove == null ? 0.5 : b.gateOpenAbove));
         ballsLauncher.setValue(b.launcher == null ? NONE : b.launcher);
         ballsLaunchSide.setValue(b.launchSide);
+        ballsTurret.setValue(b.turret == null ? NONE : b.turret);
         ballsAngle.setText(num(b.launchAngleDeg));
         ballsHeight.setText(num(b.launchHeightIn));
     }
@@ -305,7 +308,7 @@ public class WorkbenchApp extends Application {
         List<String> names = new ArrayList<>();
         names.add(NONE);
         for (MechanismRow row : rows) { String n = row.name.getText().trim(); if (!n.isEmpty()) names.add(n); }
-        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher)) {
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret)) {
             String keep = c.getValue();
             if (!c.getItems().equals(names)) c.getItems().setAll(names);
             if (keep != null && !names.contains(keep)) c.getItems().add(keep);   // still shown, and the checks explain
@@ -329,6 +332,7 @@ public class WorkbenchApp extends Application {
         b.gateOpenBelow = b.gate == null || !below ? null : parse(ballsGateAt);
         b.launcher = pick(ballsLauncher);
         b.launchSide = ballsLaunchSide.getValue();
+        b.turret = pick(ballsTurret);
         b.launchAngleDeg = parse(ballsAngle);
         b.launchHeightIn = parse(ballsHeight);
         return b;
@@ -686,12 +690,16 @@ public class WorkbenchApp extends Application {
         final ColorPicker ledColor1 = new ColorPicker(), ledColor2 = new ColorPicker();
         final ComboBox<String> ledPattern = new ComboBox<>();
         final VBox ledBox;
+        final TextField turretGear = new TextField(), turretMin = new TextField(), turretMax = new TextField(),
+                turretStart = new TextField(), turretX = new TextField(), turretY = new TextField();
+        final Label turretFacts = new Label();
+        final VBox turretBox;
         final RobotProfile.Mechanism original;
         final VBox box;
 
         MechanismRow(RobotProfile.Mechanism m) {
             original = m;
-            type.getItems().setAll("motor", "flywheel", "servo", "crservo", "led");
+            type.getItems().setAll("motor", "flywheel", "servo", "crservo", "led", "turret");
             type.setValue(m.type == null ? "motor" : m.type);
             name.setText(nz(m.name));
             name.setPromptText("hardware name");
@@ -739,11 +747,32 @@ public class WorkbenchApp extends Application {
             ledHint.setWrapText(true);
             ledHint.setMaxWidth(320);
             ledBox = new VBox(4, ledGrid, ledHint);
+            RobotProfile.Turret tu = m.turret == null ? new RobotProfile.Turret() : m.turret;
+            turretGear.setText(num(tu.gearRatio)); turretStart.setText(num(tu.startAngleDeg));
+            turretMin.setText(num(tu.minAngleDeg)); turretMax.setText(num(tu.maxAngleDeg));
+            turretX.setText(num(tu.offsetXIn)); turretY.setText(num(tu.offsetYIn));
+            for (TextField f : List.of(turretGear, turretMin, turretMax, turretStart, turretX, turretY)) f.setPrefWidth(62);
+            GridPane turretGrid = new GridPane();
+            turretGrid.setHgap(6); turretGrid.setVgap(4);
+            turretGrid.addRow(0, small("Gear ratio"), turretGear, small("Start °"), turretStart);
+            turretGrid.addRow(1, small("Stop right °"), turretMin, small("Stop left °"), turretMax);
+            turretGrid.addRow(2, small("Pivot X in"), turretX, small("Pivot Y in"), turretY);
+            for (Node n : turretGrid.getChildren()) if (n instanceof Label l) l.setMinWidth(Label.USE_PREF_SIZE);
+            turretGear.setTooltip(new Tooltip("Motor turns per turret turn. 4 = the motor turns 4 times for one turret turn."));
+            turretStart.setTooltip(new Tooltip("Where the turret points at the start (and after STOP). 0 = straight ahead."));
+            turretMin.setTooltip(new Tooltip("Hard stop on the right (clockwise) side, degrees, e.g. -180.\nThe motor stalls here. Your code's soft limit should stop before it."));
+            turretMax.setTooltip(new Tooltip("Hard stop on the left (counter-clockwise) side, degrees, e.g. 180.\nThe motor stalls here. Your code's soft limit should stop before it."));
+            turretX.setTooltip(new Tooltip("Turret pivot from the robot's center, inches: + forward, - back."));
+            turretY.setTooltip(new Tooltip("Turret pivot from the robot's center, inches: + left, - right."));
+            turretFacts.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+            turretFacts.setWrapText(true);
+            turretFacts.setMaxWidth(320);
+            turretBox = new VBox(4, turretGrid, turretFacts);
             Button remove = new Button("✕");
             remove.setTooltip(new Tooltip("Remove this mechanism"));
             HBox top = new HBox(6, type, name, remove);
             HBox.setHgrow(name, Priority.ALWAYS);
-            box = new VBox(4, top, motor, flywheelBox, servoBox, ledBox, speed);
+            box = new VBox(4, top, motor, flywheelBox, servoBox, ledBox, turretBox, speed);
             box.setPadding(new Insets(6));
             box.setStyle("-fx-background-color: #f4f6fa; -fx-background-radius: 6;");
             ChangeListener<Object> edit = (o, a, b) -> { syncVisibility(); onEdit(); };
@@ -754,7 +783,9 @@ public class WorkbenchApp extends Application {
             ledColor1.valueProperty().addListener(edit);
             ledColor2.valueProperty().addListener(edit);
             ledPattern.valueProperty().addListener(edit);
-            for (TextField f : List.of(gear, diameter, mass, ball, servoRange, servoSpeed)) f.textProperty().addListener(edit);
+            for (TextField f : List.of(gear, diameter, mass, ball, servoRange, servoSpeed, turretGear, turretMin, turretMax, turretStart, turretX, turretY)) {
+                f.textProperty().addListener(edit);
+            }
             remove.setOnAction(e -> { rows.remove(this); mechanismRows.getChildren().remove(box); onEdit(); });
             for (Node n : List.of(type, name, motor, speed, gear, diameter, mass, ball)) {
                 n.focusedProperty().addListener((o, was, is) -> {
@@ -768,7 +799,9 @@ public class WorkbenchApp extends Application {
 
         void syncVisibility() {
             boolean isFly = "flywheel".equals(type.getValue());
-            boolean isMotor = "motor".equals(type.getValue()) || isFly;
+            boolean isTurret = "turret".equals(type.getValue());
+            boolean isMotor = "motor".equals(type.getValue()) || isFly || isTurret;
+            turretBox.setVisible(isTurret); turretBox.setManaged(isTurret);
             flywheelBox.setVisible(isFly); flywheelBox.setManaged(isFly);
             boolean isServo = "servo".equals(type.getValue());
             servoBox.setVisible(isServo); servoBox.setManaged(isServo);
@@ -784,7 +817,7 @@ public class WorkbenchApp extends Application {
             m.type = type.getValue();
             m.name = name.getText().trim();
             m.notes = original.notes;
-            if ("motor".equals(m.type) || "flywheel".equals(m.type)) m.motorType = motor.getValue();
+            if ("motor".equals(m.type) || "flywheel".equals(m.type) || "turret".equals(m.type)) m.motorType = motor.getValue();
             if ("servo".equals(m.type)) {
                 m.rangeDegrees = parse(servoRange);
                 m.secondsPer60Degrees = parse(servoSpeed);
@@ -805,11 +838,46 @@ public class WorkbenchApp extends Application {
                 m.led.color2 = toHex(ledColor2.getValue());
                 m.led.defaultPattern = ledPattern.getValue();
             }
+            if ("turret".equals(m.type)) {
+                m.turret = new RobotProfile.Turret();
+                m.turret.gearRatio = parse(turretGear);
+                m.turret.minAngleDeg = parseAny(turretMin);
+                m.turret.maxAngleDeg = parseAny(turretMax);
+                m.turret.startAngleDeg = parseAny(turretStart);
+                m.turret.offsetXIn = parseAny(turretX);
+                m.turret.offsetYIn = parseAny(turretY);
+                turretFacts.setText(turretFactsText(m.motorType, m.turret));
+            }
             if ("crservo".equals(m.type) && !speed.getText().isBlank()) {
                 try { m.maxDegreesPerSecond = Double.parseDouble(speed.getText().trim()); }
                 catch (NumberFormatException e) { m.maxDegreesPerSecond = -1.0; }   // reported by the checks
             }
             return m;
+        }
+    }
+
+    /**
+     * A number that may be negative (angles, offsets); far out of range if it isn't one, so the checks report
+     * it. (Not NaN: the profile is turned into JSON on every edit, and JSON has no NaN.)
+     */
+    private static double parseAny(TextField f) {
+        try {
+            double v = Double.parseDouble(f.getText().trim());
+            return Double.isFinite(v) ? v : 99999;
+        } catch (NumberFormatException e) {
+            return 99999;
+        }
+    }
+
+    /** What the turret settings mean in encoder ticks: the number robot code needs. */
+    static String turretFactsText(String motorType, RobotProfile.Turret t) {
+        try {
+            MotorInfo m = MotorInfo.of(motorType);
+            return String.format("%s ticks/rev × %s ÷ 360 = %.3f ticks per turret degree. "
+                            + "Your code's ticks-per-degree should match. Turns %.0f° per second at full power.",
+                    num(m.ticksPerRev()), num(t.gearRatio), m.ticksPerRev() * t.gearRatio / 360, m.simMaxRpm() * 6 / t.gearRatio);
+        } catch (RuntimeException e) {
+            return "Pick the turret's motor model.";
         }
     }
 

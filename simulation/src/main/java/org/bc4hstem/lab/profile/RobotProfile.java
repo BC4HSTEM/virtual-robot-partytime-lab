@@ -55,11 +55,11 @@ public final class RobotProfile {
     }
 
     public static final class Mechanism {
-        /** "motor", "flywheel", "servo", "crservo" or "led". */
+        /** "motor", "flywheel", "servo", "crservo", "led" or "turret". */
         public String type;
         /** Hardware name, e.g. "launcher". */
         public String name;
-        /** For motors: simulator motor model, e.g. "RevUltraPlanetaryOneToOne" (28 ticks/rev, 6000 RPM). */
+        /** For motors, flywheels and turrets: simulator motor model, e.g. "RevUltraPlanetaryOneToOne" (28 ticks/rev, 6000 RPM). */
         public String motorType;
         /** For CR servos: top speed in degrees per second (default 360). */
         public Double maxDegreesPerSecond;
@@ -71,6 +71,8 @@ public final class RobotProfile {
         public Flywheel flywheel;
         /** For LEDs: the settings stored on the Blinkin (defaults if left out). */
         public Led led;
+        /** For turrets: gearing, hard stops and where it sits on the robot (defaults if left out). */
+        public Turret turret;
         public String notes;
     }
 
@@ -100,6 +102,27 @@ public final class RobotProfile {
          * {@code RevBlinkinLedDriver.BlinkinPattern} name, e.g. "CP1_2_COLOR_WAVES" for Color 1 and 2 waves.
          */
         public String defaultPattern = "CP1_2_COLOR_WAVES";
+    }
+
+    /**
+     * A turret: a motor that turns the launcher left and right. Measure these on the real robot.
+     *
+     * <p>Angles are seen from above, 0 = straight ahead, counter-clockwise (to the robot's left) positive,
+     * like Pedro headings. Positive motor power with direction FORWARD turns it counter-clockwise.
+     */
+    public static final class Turret {
+        /** Motor turns per turret turn, e.g. 4 for a 4:1 reduction. */
+        public double gearRatio = 4.0;
+        /** Hard stop on the clockwise (right) side, degrees. The motor stalls here. */
+        public double minAngleDeg = -180;
+        /** Hard stop on the counter-clockwise (left) side, degrees. The motor stalls here. */
+        public double maxAngleDeg = 180;
+        /** Pivot position from the robot's center, inches: + forward. */
+        public double offsetXIn = 0;
+        /** Pivot position from the robot's center, inches: + left. */
+        public double offsetYIn = 0;
+        /** Where the turret points when the simulator starts and after STOP, degrees. */
+        public double startAngleDeg = 0;
     }
 
     /**
@@ -133,8 +156,10 @@ public final class RobotProfile {
 
         /** Flywheel that launches the balls. */
         public String launcher = "launcher";
-        /** Which way balls leave: front, back, left or right. */
+        /** Which way balls leave: front, back, left or right. Ignored when a turret aims the launcher. */
         public String launchSide = "front";
+        /** Turret that aims the launcher, or null: balls then leave from its pivot, the way it points. */
+        public String turret;
         /** Launch angle above the floor, degrees (set by the hood). */
         public double launchAngleDeg = 45;
         /** Height balls leave the robot, inches. */
