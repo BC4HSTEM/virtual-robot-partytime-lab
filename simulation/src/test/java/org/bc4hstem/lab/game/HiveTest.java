@@ -1,0 +1,126 @@
+package org.bc4hstem.lab.game;
+
+import org.bc4hstem.lab.balls.FieldSetup;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** One HIVE: which balls drop into its upward CELL, and how it TIPS. */
+class HiveTest {
+
+    private static final double R = 1.4;   // a 2.8 in POLLEN
+
+    private static Hive redHive() {
+        return new Hive(Alliance.RED, new FieldSetup.Hives(), new FieldSetup.Hives().red);
+    }
+
+    @Test
+    void theStartingCellIsUpAndHoldsThreeNectar() {
+        Hive h = redHive();
+        assertEquals(-1, h.upSide());
+        assertArrayEquals(new double[]{59.2, 75.0 - 13.6}, h.upCellCenter(), 1e-9, "red's lower CELL, 27.2 / 2 in below the pivot");
+        assertEquals(3, h.nectar());
+        assertEquals(0, h.pollen());
+        assertEquals(0, h.tips());
+    }
+
+    @Test
+    void aBallComingDownThroughTheOpeningIsCaught() {
+        Hive h = redHive();
+        double[] c = h.upCellCenter();
+        assertTrue(h.catches(c[0] - 2, c[1], 52, c[0] + 2, c[1], 48, R));
+    }
+
+    @Test
+    void aBallGoingUpThroughTheOpeningIsNotCaught() {
+        Hive h = redHive();
+        double[] c = h.upCellCenter();
+        assertFalse(h.catches(c[0], c[1], 48, c[0], c[1], 52, R));
+    }
+
+    @Test
+    void theRimStopsBallsThatDontClearIt() {
+        Hive h = redHive();
+        double[] c = h.upCellCenter();
+        // across the HIVE (x here) the opening is 20 in: the center must stay 1.4 in inside the 10 in half-width
+        assertTrue(h.catches(c[0] + 8.5, c[1], 51, c[0] + 8.5, c[1], 49, R));
+        assertFalse(h.catches(c[0] + 9, c[1], 51, c[0] + 9, c[1], 49, R), "hits the rim");
+        // along the HIVE (y) it is 14 in
+        assertTrue(h.catches(c[0], c[1] + 5.5, 51, c[0], c[1] + 5.5, 49, R));
+        assertFalse(h.catches(c[0], c[1] + 6, 51, c[0], c[1] + 6, 49, R), "hits the rim");
+    }
+
+    @Test
+    void theDownwardCellCatchesNothing() {
+        Hive h = redHive();
+        double[] down = h.cellCenter(1);
+        assertFalse(h.catches(down[0], down[1], 51, down[0], down[1], 49, R));
+    }
+
+    @Test
+    void itTipsWhenTheCellHoldsEnoughAndTheOtherCellComesUp() {
+        Hive h = redHive();
+        assertNull(h.add(false));
+        assertNull(h.add(false));
+        assertEquals(5, h.pieces());
+        Hive.Tip tip = h.add(false);   // 3 NECTAR + 3 POLLEN = 6 (the assumption)
+        assertNotNull(tip);
+        assertEquals(3, tip.pollen());
+        assertEquals(3, tip.nectar());
+        assertEquals(75.0 - 13.6, tip.y(), 1e-9, "spills under the CELL that turned down");
+        assertEquals(1, h.upSide());
+        assertEquals(0, h.pieces(), "the new upward CELL starts empty");
+        assertEquals(1, h.tips());
+        double[] c = h.upCellCenter();
+        assertTrue(h.catches(c[0], c[1], 51, c[0], c[1], 49, R), "balls now go into the other CELL");
+        for (int i = 0; i < 5; i++) assertNull(h.add(false));
+        assertNotNull(h.add(false), "an empty CELL needs all 6 to tip back");
+        assertEquals(-1, h.upSide());
+        assertEquals(2, h.tips());
+    }
+
+    @Test
+    void resetPutsTheStartBack() {
+        Hive h = redHive();
+        for (int i = 0; i < 4; i++) h.add(false);
+        h.reset();
+        assertEquals(-1, h.upSide());
+        assertEquals(3, h.pieces());
+        assertEquals(0, h.tips());
+    }
+
+    @Test
+    void cellsCanLieAlongX() {
+        FieldSetup.Hives cfg = new FieldSetup.Hives();
+        Hive h = new Hive(Alliance.BLUE, cfg, new FieldSetup.Hive(72, 72, "x", 1));
+        assertArrayEquals(new double[]{72 + 13.6, 72}, h.upCellCenter(), 1e-9);
+        assertTrue(h.catches(85.6, 72 + 8.5, 51, 85.6, 72 + 8.5, 49, R), "20 in across is now along y");
+    }
+
+    @Test
+    void fieldFileChecksTheHives() {
+        FieldSetup f = new FieldSetup();
+        f.hives = new FieldSetup.Hives();
+        f.loadingZones = new FieldSetup.LoadingZones();
+        assertEquals(java.util.List.of(), f.validate(), "the defaults are valid");
+        f.hives.red.cellAxis = "z";
+        f.hives.blue.upCell = 0;
+        f.hives.tipAtPieces = 2;
+        f.loadingZones.red = new FieldSetup.Zone(130, 0, 23, 11);
+        assertEquals(java.util.List.of("hives.startNectar: at least 0 and fewer than tipAtPieces",
+                "hives.red.cellAxis: \"x\" or \"y\"", "hives.blue.upCell: -1 or 1",
+                "loadingZones.red: x, y, width, height inside the field (Pedro inches, 0-144)"), f.validate());
+    }
+
+    @Test
+    void theExampleFieldFileIsValidAndMatchesTheDefaults() throws java.io.IOException {
+        java.nio.file.Path file = java.nio.file.Path.of("../profiles/field-biobuzz.example.json");
+        FieldSetup f = new com.google.gson.Gson().fromJson(java.nio.file.Files.readString(file), FieldSetup.class);
+        assertEquals(java.util.List.of(), f.validate());
+        FieldSetup.Hives d = new FieldSetup.Hives();
+        assertEquals(d.red.x, f.hives.red.x);
+        assertEquals(d.blue.y, f.hives.blue.y);
+        assertEquals(d.cellSpacingIn, f.hives.cellSpacingIn);
+        assertEquals(new FieldSetup.LoadingZones().blue.y, f.loadingZones.blue.y);
+    }
+}

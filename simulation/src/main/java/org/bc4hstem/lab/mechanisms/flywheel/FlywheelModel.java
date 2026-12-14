@@ -177,9 +177,18 @@ public final class FlywheelModel {
 
     /** How fast a ball would leave if it went through right now (m/s). Changes nothing: for aiming. */
     public double exitSpeedIfShot(double ballMassKg) {
+        return exitSpeedAt(ticksPerSecond(), ballMassKg);
+    }
+
+    /**
+     * How fast a ball would leave with the wheel at {@code ticksPerSecond} (what {@code setVelocity} asks for
+     * and {@code getVelocity} reads), in m/s. For distance tables: the same answer a real shot at that speed gives.
+     */
+    public double exitSpeedAt(double ticksPerSecond, double ballMassKg) {
+        double omegaAt = ticksPerSecond / ticksPerRev * 2 * Math.PI;
         double r = EXIT_SPEED_FRACTION * wheelRadiusM / gearRatio;
         double factor = Math.sqrt(1 + SHOT_ENERGY_FACTOR * ballMassKg * r * r / inertia);
-        return Math.abs(omega) / factor * r;
+        return Math.abs(omegaAt) / factor * r;
     }
 
     /** One shot: wheel speed before and after (ticks/s), and how fast the ball left (m/s). */

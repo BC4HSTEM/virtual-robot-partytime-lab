@@ -11,6 +11,7 @@ The simulator stands in for your robot's mechanisms so the same TeamCode runs on
 | Intake | ✅ picks up a piece that touches it. Motor load and jams come later |
 | LEDs (REV Blinkin) | ✅ a ring on the robot shows the pattern your code sets, or the Blinkin's idle pattern when none is set |
 | Turret | ✅ a motor turns it through its gearing; the encoder counts like the real one; hard stops stall the motor. Drawn on the robot, and it aims the launcher |
+| HIVES and scoring | ✅ red and blue HIVES on the field; a launched piece that drops into the upward CELL stays there; enough pieces TIP the HIVE. Match clock (AUTO 0:30, TELEOP 2:00) and score: TIPS, pieces in CELLS, LEAVE, PARK. FLOWERS and GARDENS come later. Two numbers are assumptions (see [HIVES](#hives-and-scoring)) |
 
 ## Flywheel
 
@@ -270,6 +271,109 @@ The Workbench flywheel plot also says how far a shot flies at the target speed, 
 ### Limits (for now)
 
 - **Practice layout.** The season's `field/field.json` doesn't have the official BioBuzz positions yet. Put the real ones in from the game manual.
-- No goals or scoring yet: pieces land on the floor, and the console tells you where.
+- Only one kind of piece: POLLEN. NECTAR exists only as the 3 pieces each upward CELL starts with. See [HIVES and scoring](#hives-and-scoring) for the goals.
 - Pieces fly over walls and robots, and land as field pieces only inside the field.
 - The intake doesn't slow down under load and never jams.
+
+## HIVES and scoring
+
+![Left: the red HIVE's upward CELL holds 5 of 6 and the aim ring is green: this shot drops in. Right: the sixth piece TIPPED it: +20 AUTO points, the other CELL is up and empty, and the POLLEN spilled onto the tiles](assets/sim-hive.png)
+
+Add a `"hives"` section to the season's `field/field.json`, and the simulator puts the HIVE structure in the middle of the field. A copy with every field filled in is in [`profiles/field-biobuzz.example.json`](../profiles/field-biobuzz.example.json).
+
+```json
+"hives": {
+  "openingHeightIn": 50, "tipAtPieces": 6, "startNectar": 3,
+  "red":  { "x": 59.2, "y": 75.0, "cellAxis": "y", "upCell": -1 },
+  "blue": { "x": 85.0, "y": 69.5, "cellAxis": "y", "upCell": 1 }
+},
+"loadingZones": {
+  "red":  { "x": 0,   "y": 96.5, "width": 12, "height": 22.5 },
+  "blue": { "x": 132, "y": 25,   "width": 12, "height": 22.5 }
+}
+```
+
+`"hives": {}` is enough: every field has a default, and the defaults are the ones above. Leave `loadingZones` out to use those zones.
+
+### What the simulator does
+
+| On the field (Competition Manual, TU13) | In the simulator |
+|---|---|
+| Each HIVE is a see-saw with two CELLS; one is up (§9.6) | Drawn from above in its alliance color. The upward CELL is bright and shows how full it is (`5/6`); the downward CELL is dark |
+| Pieces LAUNCHED into the upward CELL stay in it. Only that counts (G417) | A piece in the air that comes **down through the opening** (14 × 20 in), clear of the rim, stays in the CELL. Going up through it, or hitting the sides, doesn't count; the piece flies on and lands as before |
+| Enough pieces TIP the HIVE: the downward CELL comes up (§10.5.1) | **Assumption:** the HIVE tips when its upward CELL holds `tipAtPieces` pieces (6, counting the 3 starting NECTAR). The other CELL comes up, empty. The HIVE flashes yellow |
+| Pieces spill out of a TIPPED HIVE (G409) | **Assumption:** the POLLEN in the CELL that turned down falls onto the tiles under it and can be picked up. NECTAR isn't simulated on the floor |
+| Each upward CELL starts with 3 NECTAR (§10.3.1) | The same, at every INIT |
+| 0:30 AUTO, 2:00 TELEOP (§10.4) | START on an `@Autonomous` OpMode runs a 0:30 AUTO; any other OpMode runs a 2:00 TELEOP. The clock is in the banner at the top. When time is up, nothing more scores; STOP scores the period as it stands |
+
+The aim ring (the dashed line from the launcher) turns **green** when a shot at the wheel's current speed would drop into an upward CELL.
+
+### Points
+
+| Points (§10.5.5) | AUTO | TELEOP | In the simulator |
+|---|---|---|---|
+| LEAVE | 3 | | off the wall at the end of AUTO, after moving at least 1 in |
+| PARK | 5 | 5 | part of the robot in its alliance's LOADING ZONE at the end of the period |
+| HIVE TIP | 20 | 20 | for the HIVE's alliance, whoever shot. AUTO if it tipped during an AUTO run |
+| Piece left in an upward CELL | | 2 | counted live, so the score shows "if the match ended now" |
+| FLOWER, bottom NECTAR bonus, GARDEN | | 5, 2, 1 | not yet |
+
+The robot plays for the alliance whose HIVE is nearer when START is pressed: red on the left half, blue on the right. TIPS and CELL pieces count for both alliances.
+
+Where to see it:
+- **Banner** at the top of the field: `AUTO 0:21     RED 29   BLUE 6`, and under it the TIPS and CELL pieces for each alliance.
+- **Console:**
+  ```
+  Partytime lab: AUTO starts (30 s); this robot scores for red (nearer HIVE)
+  Partytime lab: pollen in the red HIVE's upward CELL: 5 of 6 to TIP
+  Partytime lab: the red HIVE TIPPED (3 pollen + 3 NECTAR in the CELL): +20 AUTO points for red; the CELL that turned down spills its pieces
+  Partytime lab: AUTO over. red 29 (LEAVE 3, PARK 0, 1 TIP 20, 3 in the CELL 6) blue 6 (0 TIPS 0, 3 in the CELL 6)
+  ```
+- **FTC Dashboard:** `sim red score`, `sim blue score`, `sim red tips`, `sim blue tips` and `sim match seconds left` in every telemetry packet, so you can graph them.
+
+### Where the numbers come from
+
+| Field | Value | Source |
+|---|---|---|
+| `x`, `y`, `cellAxis`, `upCell` | red pivot (59.2, 75.0), blue (85.0, 69.5); CELLS along y; red's lower CELL and blue's upper CELL start up | measured off the simulator's field picture (drawn from the official field). The CELL that points at a FLOWER starts down (§10.3.1); the picture's NECTAR agrees |
+| `cellSpacingIn` | 27.2 in, center to center | field picture. §9.6.2 says "about 18.8 in apart", which looks like a gap measured another way. Check |
+| `openingWidthIn`, `openingLengthIn` | 20 × 14 in | §9.6.2 (20 in wide, 14 in tall: tilted up, the 14 in side lies roughly flat) |
+| `openingHeightIn` | 50 in | **assumption.** Not in the manual. The pivot is 43.95 in up (§9.6.1) and the upward CELL sits above it. Measure a real HIVE |
+| `tipAtPieces` | 6 | **assumption.** §9.6 says the HIVE holds "until enough POLLEN or NECTAR are LAUNCHED into the upwards-facing CELL" |
+| `spillOnTip` | true | **assumption,** from G409's pieces that "spill out of a TIPPED HIVE" |
+| `loadingZones` | red x 0–12, y 96.5–119; blue x 132–144, y 25–47.5 | field picture; §9.3 says about 23 × 11 in |
+
+Pedro inches here are the simulator's: (0, 0) is the bottom-left corner of the field picture, 144 in square.
+
+### A first distance table for the launcher
+
+```
+./gradlew :Simulation:hiveShotTable -Plab.profile=mentors
+```
+
+For each distance from the launcher to the upward CELL, it tries every flywheel speed up to the top speed and prints the range that drops into the CELL, in the ticks per second `DcMotorEx.setVelocity()` takes. It uses the same flywheel model, flight and CELL as the simulator, with the profile's `launchAngleDeg` and `launchHeightIn` and the ball from `field.json`. The robot stands still and aims straight at the CELL. `-Plab.shotBearing=-90` shoots from straight below the CELL instead of from the bottom-left (-135).
+
+```
+| Distance to upward CELL (in) | Min ticks/s | Target ticks/s | Max ticks/s |
+|---:|---:|---:|---:|
+| 60 | out of reach | | |
+| 72 | 1505 | 1505 | 1505 |
+| 96 | 1525 | 1545 | 1565 |
+| 120 | 1600 | 1628 | 1655 |
+```
+
+Use it to seed the code's distance table, then shoot real pieces and replace each row. It's only as right as the wheel numbers in the profile, the ball in `field.json` and the CELL height.
+
+### Try this
+
+1. Run the table. Why is everything closer than 6 ft "out of reach" with a 45° launcher? (Hint: where is the ball at its highest?) Try `launchAngleDeg` 60 in the profile.
+2. Shoot 3 pieces into the red HIVE in AUTO. Then shoot 3 more without moving. Why does the fourth miss? (Which CELL is up now?)
+3. Change `tipAtPieces` to 8 in `field.json`. How many more shots does the first TIP take?
+
+### Limits (for now)
+
+- The HIVE is not a solid object: robots drive through it, and pieces fly through its sides.
+- A TIP happens at once, without the see-saw's swing or the damper.
+- AUTO and TELEOP are separate runs; the field resets at every INIT, so TELEOP starts from the starting field, not from where AUTO ended.
+- FLOWERS, GARDENS, the bottom NECTAR bonus, NECTAR from the ALLIANCE AREA and penalties are not simulated.
+- One robot: its alliance gets LEAVE and PARK; nobody gets the partner's.

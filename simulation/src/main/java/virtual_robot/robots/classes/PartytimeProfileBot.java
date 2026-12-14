@@ -257,6 +257,7 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         }
         for (LabServo servo : mechanismServos) servo.update(millis);
         if (balls != null) {
+            balls.setOpModeState(opModeStarted(), opModeIsAutonomous());
             org.dyn4j.geometry.Vector2 v = chassisBody == null ? new org.dyn4j.geometry.Vector2() : chassisBody.getLinearVelocity();
             balls.step(millis, x / VirtualField.PIXELS_PER_METER, y / VirtualField.PIXELS_PER_METER, headingRadians,
                     v.x, v.y, botWidth / 2 / VirtualField.PIXELS_PER_METER);
@@ -276,7 +277,10 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         for (DcMotorExImpl motor : mechanismMotors) motor.stopAndReset();
         for (LabServo servo : mechanismServos) servo.reset();
         for (LedStrip strip : ledStrips) strip.powerDown();   // no signal: the Blinkin goes back to its idle pattern
-        if (balls != null) balls.resetAtNextStep();   // where the balls ended stays visible until the next INIT
+        if (balls != null) {
+            balls.stopMatch();          // a period still running is scored as it stands
+            balls.resetAtNextStep();
+        }   // where the balls ended stays visible until the next INIT
     }
 
     @Override
@@ -328,6 +332,23 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
             return f.getBoolean(controller);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return true;   // unsure: never teleport
+        }
+    }
+
+    private static Field opModeField;
+
+    /** The running OpMode is an {@code @Autonomous}: the match clock runs AUTO (0:30) instead of TELEOP (2:00). */
+    private static boolean opModeIsAutonomous() {
+        try {
+            if (opModeField == null) {
+                Field f = VirtualRobotController.class.getDeclaredField("opMode");
+                f.setAccessible(true);
+                opModeField = f;
+            }
+            Object op = opModeField.get(controller);
+            return op != null && op.getClass().isAnnotationPresent(com.qualcomm.robotcore.eventloop.opmode.Autonomous.class);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
         }
     }
 
