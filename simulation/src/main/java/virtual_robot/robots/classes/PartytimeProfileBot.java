@@ -257,7 +257,7 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         }
         for (LabServo servo : mechanismServos) servo.update(millis);
         if (balls != null) {
-            balls.setOpModeState(opModeStarted(), opModeIsAutonomous());
+            balls.setOpModeState(opModeStarted(), opModeIsAutonomous(), opModeLoaded());
             org.dyn4j.geometry.Vector2 v = chassisBody == null ? new org.dyn4j.geometry.Vector2() : chassisBody.getLinearVelocity();
             balls.step(millis, x / VirtualField.PIXELS_PER_METER, y / VirtualField.PIXELS_PER_METER, headingRadians,
                     v.x, v.y, botWidth / 2 / VirtualField.PIXELS_PER_METER);
@@ -336,6 +336,20 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
     }
 
     private static Field opModeField;
+
+    /** An OpMode is loaded (INIT pressed and not yet stopped). */
+    private static boolean opModeLoaded() {
+        try {
+            if (opModeField == null) {
+                Field f = VirtualRobotController.class.getDeclaredField("opMode");
+                f.setAccessible(true);
+                opModeField = f;
+            }
+            return opModeField.get(controller) != null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return true;
+        }
+    }
 
     /** The running OpMode is an {@code @Autonomous}: the match clock runs AUTO (0:30) instead of TELEOP (2:00). */
     private static boolean opModeIsAutonomous() {

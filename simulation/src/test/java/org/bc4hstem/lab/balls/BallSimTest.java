@@ -195,4 +195,38 @@ class BallSimTest {
         assertEquals(0, red.tips(), "next INIT puts the HIVE back");
         assertEquals(0, s.onField());
     }
+
+    /** AUTO runs, one piece goes into red's CELL, STOP, then INIT on the next OpMode (auto or not). */
+    private static BallSim afterAnAuto(boolean nextIsAuto) {
+        BallSim s = hiveSim();
+        org.bc4hstem.lab.game.Hive red = s.game().hive(org.bc4hstem.lab.game.Alliance.RED);
+        step(s, 1);
+        s.setOpModeState(true, true);
+        step(s, 1);
+        double[] c = red.upCellCenter();
+        dropOver(s, c[0], c[1]);
+        step(s, 60);
+        assertEquals(3, red.pieces());
+        s.stopMatch();
+        s.resetAtNextStep();
+        s.setOpModeState(false, false, false);   // between STOP and the next INIT: nothing changes
+        step(s, 5);
+        assertEquals(3, red.pieces());
+        s.setOpModeState(false, nextIsAuto, true);
+        step(s, 1);
+        return s;
+    }
+
+    @Test
+    void teleopAfterAnAutoCarriesTheMatchOn() {
+        BallSim s = afterAnAuto(false);
+        assertEquals(3, s.game().hive(org.bc4hstem.lab.game.Alliance.RED).pieces(), "the piece from AUTO stays");
+        assertEquals(org.bc4hstem.lab.game.MatchClock.Period.NONE, s.game().clock().period(), "START will run a TELEOP");
+    }
+
+    @Test
+    void anotherAutoStartsAFreshMatch() {
+        BallSim s = afterAnAuto(true);
+        assertEquals(2, s.game().hive(org.bc4hstem.lab.game.Alliance.RED).pieces(), "back to the 2 starting NECTAR");
+    }
 }

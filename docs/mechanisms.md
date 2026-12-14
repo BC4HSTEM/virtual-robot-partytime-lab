@@ -303,7 +303,7 @@ Add a `"hives"` section to the season's `field/field.json`, and the simulator pu
 | Pieces LAUNCHED into the upward CELL stay in it. Only that counts (G417) | A piece in the air that comes **down through the opening** (14 × 20 in), clear of the rim, stays in the CELL. Going up through it, or hitting the sides, doesn't count; the piece flies on and lands as before |
 | Enough weight TIPS the HIVE: the downward CELL comes up (§10.5.1) | **Team rule:** 8 POLLEN tip an empty CELL (`tipAtPollen`), and 4 POLLEN tip the starting CELL with its 2 NECTAR, so a NECTAR weighs 2 POLLEN (`nectarAsPollen`). The other CELL comes up, empty. The HIVE flashes yellow and shows how many POLLEN are left to TIP |
 | Pieces spill out of a TIPPED HIVE (G409) | **Assumption:** the POLLEN in the CELL that turned down falls onto the tiles under it and can be picked up. NECTAR isn't simulated on the floor |
-| Each upward CELL starts with 2 NECTAR (game manual) | The same, at every INIT |
+| Each upward CELL starts with 2 NECTAR (game manual) | The same, at every INIT except a TELEOP right after an AUTO |
 | 0:30 AUTO, 2:00 TELEOP (§10.4) | START on an `@Autonomous` OpMode runs a 0:30 AUTO; any other OpMode runs a 2:00 TELEOP. The clock is in the banner at the top. When time is up, nothing more scores; STOP scores the period as it stands |
 
 The aim ring (the dashed line from the launcher) turns **green** when a shot at the wheel's current speed would drop into an upward CELL.
@@ -376,6 +376,6 @@ Use it to seed the code's distance table, then shoot real pieces and replace eac
 
 - The HIVE is not a solid object: robots drive through it, and pieces fly through its sides.
 - A TIP happens at once, without the see-saw's swing or the damper.
-- AUTO and TELEOP are separate runs; the field resets at every INIT, so TELEOP starts from the starting field, not from where AUTO ended.
+- A TELEOP INIT right after an AUTO carries the match on, like a real field: the score, the HIVES and every piece stay where AUTO left them, and START runs the 2:00 TELEOP. Any other INIT (a second AUTO, or a TELEOP after a TELEOP) resets the field. The robot keeps the pieces it held; after a reset it gets its preload again.
 - FLOWERS, GARDENS, the bottom NECTAR bonus, NECTAR from the ALLIANCE AREA and penalties are not simulated.
 - One robot: its alliance gets LEAVE and PARK; nobody gets the partner's.
