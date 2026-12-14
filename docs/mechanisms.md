@@ -283,7 +283,7 @@ Add a `"hives"` section to the season's `field/field.json`, and the simulator pu
 
 ```json
 "hives": {
-  "openingHeightIn": 50, "tipAtPollen": 8, "nectarAsPollen": 1.3333, "startNectar": 3,
+  "openingHeightIn": 50, "tipAtPollen": 8, "nectarAsPollen": 0, "startPollen": 4, "startNectar": 3,
   "red":  { "x": 59.2, "y": 75.0, "cellAxis": "y", "upCell": -1 },
   "blue": { "x": 85.0, "y": 69.5, "cellAxis": "y", "upCell": 1 }
 },
@@ -301,7 +301,7 @@ Add a `"hives"` section to the season's `field/field.json`, and the simulator pu
 |---|---|
 | Each HIVE is a see-saw with two CELLS; one is up (§9.6) | Drawn from above in its alliance color. The upward CELL is bright and shows how full it is (`5/6`); the downward CELL is dark |
 | Pieces LAUNCHED into the upward CELL stay in it. Only that counts (G417) | A piece in the air that comes **down through the opening** (14 × 20 in), clear of the rim, stays in the CELL. Going up through it, or hitting the sides, doesn't count; the piece flies on and lands as before |
-| Enough weight TIPS the HIVE: the downward CELL comes up (§10.5.1) | **Coach's rule:** an empty CELL tips at 8 POLLEN (`tipAtPollen`), and the 3 starting NECTAR already weigh 4 (`nectarAsPollen` 4/3), so 4 more POLLEN tip it at the start. The other CELL comes up, empty. The HIVE flashes yellow and shows how many POLLEN are left to TIP |
+| Enough weight TIPS the HIVE: the downward CELL comes up (§10.5.1) | **Team rule:** the HIVE tips at 8 POLLEN (`tipAtPollen`). 4 are preloaded (`startPollen`), so 4 scored tip a fresh HIVE and 8 tip it after each TIP. NECTAR doesn't count (`nectarAsPollen` 0) until we learn otherwise. The other CELL comes up, empty. The HIVE flashes yellow and shows how many POLLEN are left to TIP |
 | Pieces spill out of a TIPPED HIVE (G409) | **Assumption:** the POLLEN in the CELL that turned down falls onto the tiles under it and can be picked up. NECTAR isn't simulated on the floor |
 | Each upward CELL starts with 3 NECTAR (§10.3.1) | The same, at every INIT |
 | 0:30 AUTO, 2:00 TELEOP (§10.4) | START on an `@Autonomous` OpMode runs a 0:30 AUTO; any other OpMode runs a 2:00 TELEOP. The clock is in the banner at the top. When time is up, nothing more scores; STOP scores the period as it stands |
@@ -340,8 +340,8 @@ Where to see it:
 | `openingWidthIn`, `openingLengthIn` | 20 × 14 in | §9.6.2 (20 in wide, 14 in tall: tilted up, the 14 in side lies roughly flat) |
 | `openingHeightIn` | 50 in | **assumption.** Not in the manual. The pivot is 43.95 in up (§9.6.1) and the upward CELL sits above it. Measure a real HIVE |
 | `tipAtPollen` | 8 | **coach's rule** (8 POLLEN, or 4 with the starting NECTAR). §9.6 only says "until enough POLLEN or NECTAR are LAUNCHED into the upwards-facing CELL" |
-| `nectarAsPollen` | 4/3 | one NECTAR's weight in POLLEN, so the 3 starting NECTAR weigh 4 |
-| `startPollen` | 0 | POLLEN preloaded in each upward CELL. If the field starts with 2, set this to 2 and `nectarAsPollen` to 2/3 |
+| `nectarAsPollen` | 0 | one NECTAR's weight in POLLEN; 0 means NECTAR doesn't count toward a TIP |
+| `startPollen` | 4 | POLLEN preloaded in each upward CELL |
 | `spillOnTip` | true | **assumption,** from G409's pieces that "spill out of a TIPPED HIVE" |
 | `loadingZones` | red x 0–12, y 96.5–119; blue x 132–144, y 25–47.5 | field picture; §9.3 says about 23 × 11 in |
 
