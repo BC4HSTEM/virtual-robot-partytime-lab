@@ -186,10 +186,10 @@ class BallSimTest {
         BallSim s = hiveSim();
         org.bc4hstem.lab.game.Hive red = s.game().hive(org.bc4hstem.lab.game.Alliance.RED);
         double[] c = red.upCellCenter();
-        for (int i = 0; i < 3; i++) dropOver(s, c[0], c[1]);
+        for (int i = 0; i < 4; i++) dropOver(s, c[0], c[1]);
         step(s, 60);
         assertEquals(1, red.tips());
-        assertEquals(3, s.onField(), "the 3 POLLEN spilled out; NECTAR isn't on the floor");
+        assertEquals(4, s.onField(), "the 4 POLLEN spilled out; NECTAR isn't on the floor");
         s.resetAtNextStep();
         step(s, 1);
         assertEquals(0, red.tips(), "next INIT puts the HIVE back");

@@ -51,7 +51,7 @@ public final class HiveView {
                 r.setStrokeWidth(flash ? 3 : up ? 2 : 1);
                 if (up) {
                     Text t = counts.get(i);
-                    t.setText(st[1] + st[2] + "/" + h.config().tipAtPieces);
+                    t.setText(st[4] + " to TIP");
                     t.setX(r.getX() + r.getWidth() / 2 - t.getLayoutBounds().getWidth() / 2);
                     t.setY(r.getY() + r.getHeight() / 2 + 4);
                 }

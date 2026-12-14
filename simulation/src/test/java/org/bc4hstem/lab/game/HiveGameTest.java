@@ -43,7 +43,7 @@ class HiveGameTest {
         HiveGame g = game(false);
         run(g, 1, true, AT_WALL);
         assertEquals(Alliance.RED, g.robotAlliance(), "the red HIVE is nearer");
-        for (int i = 0; i < 3; i++) shootInto(g, Alliance.RED);
+        for (int i = 0; i < 4; i++) shootInto(g, Alliance.RED);
         MatchScore.Tally red = g.score().of(Alliance.RED);
         assertEquals(1, red.autoTips);
         assertEquals(20, red.autoPoints());
@@ -55,7 +55,7 @@ class HiveGameTest {
     void aTipInTeleopIsWorthTwentyTeleopPoints() {
         HiveGame g = game(false);
         run(g, 1, false, AT_WALL);
-        for (int i = 0; i < 3; i++) shootInto(g, Alliance.BLUE);
+        for (int i = 0; i < 4; i++) shootInto(g, Alliance.BLUE);
         assertEquals(1, g.score().of(Alliance.BLUE).teleopTips);
         assertEquals(20, g.score().total(Alliance.BLUE));
     }
@@ -74,7 +74,7 @@ class HiveGameTest {
     void nothingScoresBeforeStartOrAfterTheEnd() {
         HiveGame g = game(false);
         g.update(0.02, false, true, AT_WALL);
-        for (int i = 0; i < 3; i++) shootInto(g, Alliance.RED);
+        for (int i = 0; i < 4; i++) shootInto(g, Alliance.RED);
         assertEquals(1, g.hive(Alliance.RED).tips(), "the HIVE still tips...");
         assertEquals(0, g.score().of(Alliance.RED).tips(), "...but scores nothing before START");
 
@@ -82,7 +82,7 @@ class HiveGameTest {
         run(g, 30.1, true, AT_WALL);
         assertTrue(g.clock().over());
         int before = g.score().total(Alliance.RED);
-        for (int i = 0; i < 3; i++) shootInto(g, Alliance.RED);
+        for (int i = 0; i < 4; i++) shootInto(g, Alliance.RED);
         assertEquals(before, g.score().total(Alliance.RED), "after AUTO is over: frozen");
     }
 
@@ -139,10 +139,10 @@ class HiveGameTest {
     void theBannerShowsClockAndScores() {
         HiveGame g = game(false);
         run(g, 1.01, true, AT_WALL);
-        for (int i = 0; i < 3; i++) shootInto(g, Alliance.RED);
+        for (int i = 0; i < 4; i++) shootInto(g, Alliance.RED);
         HiveGame.Snapshot s = g.snapshot();
         assertEquals("AUTO 0:29     RED 20   BLUE 6", s.banner());
         assertEquals("red: 1 TIP, 0 in CELL   blue: 0 TIPS, 3 in CELL", s.detail());
-        assertArrayEquals(new int[]{1, 0, 0, 1}, s.hives()[0], "red: +1 CELL up, empty, flashing");
+        assertArrayEquals(new int[]{1, 0, 0, 1, 8}, s.hives()[0], "red: +1 CELL up, empty, flashing, 8 POLLEN to TIP");
     }
 }

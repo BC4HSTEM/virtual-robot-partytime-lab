@@ -89,12 +89,25 @@
           "default": 50,
           "description": "Assumption, not in the manual: height of the upward CELL's opening above the tiles. A ball must come down through it"
         },
-        "tipAtPieces": {
-          "type": "integer",
+        "tipAtPollen": {
+          "type": "number",
           "minimum": 1,
           "maximum": 50,
-          "default": 6,
-          "description": "Assumption, not in the manual (9.6 says 'enough'): the HIVE TIPS when its upward CELL holds this many pieces, starting NECTAR included"
+          "default": 8,
+          "description": "The HIVE tips when its upward CELL weighs this many POLLEN. Coach's rule: an empty CELL tips at 8 POLLEN; the starting NECTAR counts for 4"
+        },
+        "nectarAsPollen": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "default": 1.3333333333333333,
+          "description": "How heavy one NECTAR is, in POLLEN. 4/3 makes the 3 starting NECTAR weigh 4 POLLEN"
+        },
+        "startPollen": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "POLLEN preloaded in each upward CELL at the start, if any"
         },
         "startNectar": {
           "type": "integer",
