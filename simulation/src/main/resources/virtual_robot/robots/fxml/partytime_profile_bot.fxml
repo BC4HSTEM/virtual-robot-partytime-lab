@@ -23,5 +23,7 @@
         <Text fx:id="badge" fill="#111a2e" text="?" textAlignment="CENTER" x="27.0" y="48.0">
             <font><Font name="System Bold" size="24.0" /></font>
         </Text>
+        <!-- turret, filled in when the profile has a "turret" mechanism -->
+        <Group fx:id="turretLayer" />
     </children>
 </Group>

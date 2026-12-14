@@ -20,6 +20,9 @@ import org.bc4hstem.lab.balls.FieldSetup;
 import org.bc4hstem.lab.mechanisms.LabTelemetry;
 import org.bc4hstem.lab.mechanisms.led.LedStrip;
 import org.bc4hstem.lab.mechanisms.servo.LabServo;
+import org.bc4hstem.lab.mechanisms.turret.TurretModel;
+import org.bc4hstem.lab.mechanisms.turret.TurretMotor;
+import org.bc4hstem.lab.mechanisms.turret.TurretView;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
 import org.bc4hstem.lab.profile.ProfileLoader;
@@ -67,11 +70,14 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
     private final List<LabServo> mechanismServos = new ArrayList<>();
     private final Map<String, HardwareDevice> mechanismsByName = new java.util.HashMap<>();
     private final List<LedStrip> ledStrips = new ArrayList<>();
+    private final List<TurretMotor> turrets = new ArrayList<>();
+    private TurretView turretView;   // the first turret, drawn on the robot
     private BallSim balls;
 
     @FXML private Rectangle chassis;
     @FXML private Text badge;
     @FXML private Group ledLayer;
+    @FXML private Group turretLayer;
 
     public PartytimeProfileBot() {
         super(MotorType.valueOf(profile().drivetrain.motorType));
@@ -94,6 +100,17 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         if (badge != null) badge.setText(p.name.substring(0, 1).toUpperCase());
         balls = createBalls(p);
         if (!ledStrips.isEmpty() && ledLayer != null) ledStrips.get(0).attach(ledLayer);   // one ring on the drawing
+        if (!turrets.isEmpty() && turretLayer != null) {
+            TurretMotor t = turrets.get(0);
+            boolean launcherAims = p.balls != null && p.balls.launcher != null && t.name().equals(p.balls.turret);
+            turretView = new TurretView(t.model(), !launcherAims);   // the launcher's own aim line replaces the turret's
+            turretView.attach(turretLayer);
+            if (badge != null) {   // the turret covers the middle: a smaller badge at the side
+                badge.setFont(javafx.scene.text.Font.font("System", javafx.scene.text.FontWeight.BOLD, 13));
+                badge.setX(t.model().offsetYIn() > 0 ? 54 : 12);
+                badge.setY(34);
+            }
+        }
         Platform.runLater(this::updateDisplay);   // show the field balls before INIT
     }
 
@@ -110,6 +127,10 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
             if (cfg.launcher != null && mechanismsByName.get(cfg.launcher) instanceof FlywheelMotor f) launcher = f;
         }
         BallSim sim = new BallSim(world, field, cfg, intake, gate, launcher);
+        if (cfg != null && cfg.turret != null && mechanismsByName.get(cfg.turret) instanceof TurretMotor t) {
+            sim.setTurret(t::angleDeg, t.model().offsetXIn(), t.model().offsetYIn());
+            System.out.printf("Partytime lab: %s aims the launcher: each %s leaves from its pivot, the way it points%n", cfg.turret, field.ballName);
+        }
         if (!field.balls.isEmpty() || cfg != null) {
             System.out.printf("Partytime lab: %d %s on the field%s%n", field.balls.size(), field.ballName,
                     cfg == null ? "; this robot's profile has no \"balls\" section, so it can only push them"
@@ -181,6 +202,20 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
                     System.out.printf("Partytime lab: %s is a REV Blinkin; idle pattern %s%s%n", m.name, strip.showing(),
                             ledStrips.size() > 1 ? " (only the first LED mechanism is drawn)" : "");
                 }
+                case "turret" -> {
+                    if (port == 4) { controller = new DcMotorControllerImpl(); port = 0; }
+                    MotorType type = MotorType.valueOf(m.motorType);
+                    TurretModel model = new TurretModel(type.TICKS_PER_ROTATION, m.turret);
+                    TurretMotor turret = new TurretMotor(m.name, type, controller, port++, model);
+                    mechanismMotors.add(turret);
+                    turrets.add(turret);
+                    hardwareMap.put(m.name, turret);
+                    System.out.printf("Partytime lab: %s is a turret: %.1f ticks/rev × %s gear ratio ÷ 360 = %.3f ticks per turret degree; "
+                                    + "hard stops %.0f° and %.0f°, starts at %.0f°%s%n",
+                            m.name, type.TICKS_PER_ROTATION, trim(model.gearRatio()), model.ticksPerDegree(),
+                            model.minAngleDeg(), model.maxAngleDeg(), model.startAngleDeg(),
+                            turrets.size() > 1 ? " (only the first turret is drawn)" : "");
+                }
                 default -> throw new IllegalStateException("validated profile has unknown mechanism type " + m.type);
             }
         }
@@ -192,6 +227,10 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
         }
         System.out.println("Partytime lab: hardware names on this robot: "
                 + new java.util.TreeSet<>(hardwareMap.keySet(HardwareDevice.class)));
+    }
+
+    private static String trim(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }
 
     private void alias(String upstreamName, String teamName) {
@@ -227,6 +266,7 @@ public class PartytimeProfileBot extends DynamicMecanumBase {
     @Override
     public synchronized void updateDisplay() {
         super.updateDisplay();
+        if (turretView != null) { TurretMotor t = turrets.get(0); turretView.draw(t.angleDeg(), t.atStop()); }
         if (balls != null) balls.updateDisplay(fieldPane, VirtualField.HALF_FIELD_WIDTH + x, VirtualField.HALF_FIELD_WIDTH - y);
     }
 

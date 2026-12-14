@@ -67,6 +67,14 @@ final class RobotDiagram {
         drawWheel(g, "backLeft", left - ww * 0.35, top + size * 0.96 - wh, ww, wh, false, p, highlight, true);
         drawWheel(g, "backRight", left + size - ww * 0.65, top + size * 0.96 - wh, ww, wh, true, p, highlight, false);
 
+        // turrets: a disc at the pivot, the barrel at the start angle and the hard-stop range (under the Pinpoint and the game-piece parts)
+        if (p.mechanisms != null) {
+            for (int i = 0; i < p.mechanisms.size(); i++) {
+                RobotProfile.Mechanism m = p.mechanisms.get(i);
+                if (m != null && "turret".equals(m.type)) drawTurret(g, m, cx, cy, size, ("mech:" + i).equals(highlight));
+            }
+        }
+
         // Pinpoint at the center, with its axes: X forward, Y left
         if (p.localizer != null && "pinpoint".equals(p.localizer.type)) {
             boolean hl = "localizer".equals(highlight);
@@ -144,6 +152,7 @@ final class RobotDiagram {
                 g.fillRoundRect(mx, my, mechPanel - 20, 44, 10, 10);
                 if (hl) { g.setStroke(HIGHLIGHT); g.setLineWidth(2); g.strokeRoundRect(mx, my, mechPanel - 20, 44, 10, 10); }
                 if ("led".equals(m.type)) ledIcon(g, m.led == null ? new RobotProfile.Led() : m.led, mx + 20, my + 22);
+                else if ("turret".equals(m.type)) turretIcon(g, mx + 20, my + 22);
                 else icon(g, nz(m.type), mx + 20, my + 22);
                 g.setFill(INK);
                 g.setFont(Font.font("System", FontWeight.BOLD, 13));
@@ -227,6 +236,56 @@ final class RobotDiagram {
         g.fillText(text, x, y);
     }
 
+    /**
+     * The turret on the chassis, seen from above: pivot at its offset (+X forward, +Y left), barrel at the
+     * start angle (counter-clockwise positive), and a dashed arc between the hard stops.
+     */
+    private static void drawTurret(GraphicsContext g, RobotProfile.Mechanism m, double cx, double cy, double size, boolean hl) {
+        // no text label: the turret lights up when its row in the mechanism list is being edited
+        RobotProfile.Turret t = m.turret == null ? new RobotProfile.Turret() : m.turret;
+        double k = size / 18.0;   // pixels per inch
+        double off = 9;
+        double px = cx - Math.max(-off, Math.min(off, t.offsetYIn)) * k, py = cy - Math.max(-off, Math.min(off, t.offsetXIn)) * k;
+        double r = 3.6 * k, len = 6.5 * k;
+        double span = t.maxAngleDeg - t.minAngleDeg;
+        if (span > 0 && span < 360) {
+            g.setStroke(Color.web("#111a2e", 0.6));
+            g.setLineWidth(1.5);
+            g.setLineDashes(4, 4);
+            double ar = r * 1.45;
+            g.strokeArc(px - ar, py - ar, 2 * ar, 2 * ar, 90 + t.minAngleDeg, span, javafx.scene.shape.ArcType.OPEN);
+            g.setLineDashes((double[]) null);
+        }
+        g.setFill(WHEEL);
+        g.fillOval(px - r, py - r, 2 * r, 2 * r);
+        g.setStroke(hl ? HIGHLIGHT : Color.BLACK);
+        g.setLineWidth(hl ? 3 : 1.5);
+        g.strokeOval(px - r, py - r, 2 * r, 2 * r);
+        double a = Math.toRadians(t.startAngleDeg);
+        double ex = px - Math.sin(a) * len, ey = py - Math.cos(a) * len;
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        g.setStroke(Color.web("#111a2e"));
+        g.setLineWidth(size * 0.035 + 2);
+        g.strokeLine(px, py, ex, ey);
+        g.setStroke(Color.web("#9aa3b2"));
+        g.setLineWidth(size * 0.035);
+        g.strokeLine(px, py, ex, ey);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.SQUARE);
+    }
+
+    /** A turret from above: a disc with a barrel. */
+    private static void turretIcon(GraphicsContext g, double x, double y) {
+        g.setFill(Color.web("#b794f6"));
+        g.fillOval(x - 9, y - 9, 18, 18);
+        g.setStroke(Color.web("#b794f6"));
+        g.setLineWidth(4);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        g.strokeLine(x, y, x + 9, y - 9);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.SQUARE);
+        g.setFill(BACKGROUND);
+        g.fillOval(x - 3, y - 3, 6, 6);
+    }
+
     /** A short LED strip: five dots alternating the Blinkin's Color 1 and Color 2. */
     private static void ledIcon(GraphicsContext g, RobotProfile.Led led, double x, double y) {
         Color c1 = safeColor(led.color1), c2 = safeColor(led.color2);
@@ -301,6 +360,10 @@ final class RobotDiagram {
             }
             case "servo" -> "servo · holds a position 0..1";
             case "led" -> "Blinkin LED driver";
+            case "turret" -> {
+                RobotProfile.Turret t = m.turret == null ? new RobotProfile.Turret() : m.turret;
+                yield String.format("turret · %s:1 · stops %s° / %s°", trim(t.gearRatio), trim(t.minAngleDeg), trim(t.maxAngleDeg));
+            }
             case "crservo" -> "CR servo · spins, "
                     + (m.maxDegreesPerSecond == null ? 360 : Math.round(m.maxDegreesPerSecond)) + " °/s max";
             default -> "unknown type";

@@ -17,6 +17,10 @@ class BallSimTest {
     private double intakePower;
 
     private BallSim sim(FieldSetup.Spot... spots) {
+        return sim("front", spots);
+    }
+
+    private BallSim sim(String launchSide, FieldSetup.Spot... spots) {
         World<Body> world = new World<>();
         world.setGravity(World.ZERO_GRAVITY);
         FieldSetup field = new FieldSetup();
@@ -25,6 +29,7 @@ class BallSimTest {
         cfg.preload = 0;
         cfg.gate = null;
         cfg.gateOpenAbove = null;
+        cfg.launchSide = launchSide;
         return new BallSim(world, field, cfg, () -> intakePower, null, null);
     }
 
@@ -92,5 +97,49 @@ class BallSimTest {
         step(s, 1);
         assertEquals(2, s.onField());
         assertEquals(0, s.held());
+    }
+
+    // ---- turret --------------------------------------------------------------------------------------
+
+    @Test
+    void withoutATurretBallsLeaveFromTheLaunchSide() {
+        BallSim t = sim("back", new FieldSetup.Spot(72, 72 + 12));   // preload is 0 in these tests: pick one up first
+        intakePower = 1;
+        step(t, 3);
+        intakePower = 0;
+        t.addFeederDegrees(90);
+        step(t, 1);
+        Flight f = t.flights().get(0);
+        assertTrue(f.vy < 0 && Math.abs(f.vx) < 1e-9, "out the back: " + f.vx + ", " + f.vy);
+        assertTrue(f.y < -HALF, "from the back edge");
+    }
+
+    @Test
+    void aTurretAimsTheShotInsteadOfTheLaunchSide() {
+        double[] angle = {90};
+        BallSim s = sim("back", new FieldSetup.Spot(72, 72 + 12));
+        s.setTurret(() -> angle[0], -3.5, 0);
+        intakePower = 1;
+        step(s, 3);
+        intakePower = 0;
+        s.addFeederDegrees(90);
+        step(s, 1);
+        Flight f = s.flights().get(0);
+        assertTrue(f.vx < 0 && Math.abs(f.vy) < 1e-9, "turret at +90° shoots to the robot's left (-x here): " + f.vx + ", " + f.vy);
+        assertEquals(-3.5 * IN, f.y - f.vy * 0.01, 0.02, "leaves from the pivot, 3.5 in behind the center");
+    }
+
+    @Test
+    void launchOriginFollowsTheTurretAndTheRobot() {
+        double[] angle = {0};
+        BallSim s = sim("back");
+        s.setTurret(() -> angle[0], -3.5, 1);
+        double[] from = s.launchFrom(0, 0, 0, HALF);   // facing +y
+        assertArrayEquals(new double[]{-1 * IN, -3.5 * IN, 0, 1}, from, 1e-9, "pivot 1 in left (-x), 3.5 in back; points ahead");
+        angle[0] = -90;
+        assertArrayEquals(new double[]{1, 0}, java.util.Arrays.copyOfRange(s.launchFrom(0, 0, 0, HALF), 2, 4), 1e-9, "-90° is the robot's right");
+        angle[0] = 0;
+        assertArrayEquals(new double[]{3.5 * IN, -1 * IN, -1, 0}, s.launchFrom(0, 0, Math.PI / 2, HALF), 1e-9,
+                "robot turned to face -x: the turret turns with it");
     }
 }

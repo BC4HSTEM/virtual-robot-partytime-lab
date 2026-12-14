@@ -151,4 +151,61 @@ class ProfileLoaderTest {
         assertEquals(3, p.balls.preload);
         assertEquals("windMill", p.balls.feeder);
     }
+
+    // ---- turret ------------------------------------------------------------------------------------
+
+    private static final String WITH_TURRET = VALID.replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }",
+            "{ \"type\": \"crservo\", \"name\": \"windMill\" },\n"
+                    + "{ \"type\": \"turret\", \"name\": \"turretMotor\", \"motorType\": \"Gobilda192\", "
+                    + "\"turret\": { \"gearRatio\": 4, \"minAngleDeg\": -180, \"maxAngleDeg\": 180, \"offsetXIn\": -3.5, \"offsetYIn\": 0 } }");
+
+    @Test
+    void turretMechanismLoads() {
+        RobotProfile.Mechanism t = parse(WITH_TURRET).mechanisms.get(3);
+        assertEquals("turret", t.type);
+        assertEquals(4, t.turret.gearRatio, 1e-9);
+        assertEquals(-3.5, t.turret.offsetXIn, 1e-9);
+        assertEquals(0, t.turret.startAngleDeg, 1e-9, "start angle defaults to straight ahead");
+    }
+
+    @Test
+    void turretWithoutSettingsUsesDefaults() {
+        RobotProfile p = parse(VALID.replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }",
+                "{ \"type\": \"crservo\", \"name\": \"windMill\" }, { \"type\": \"turret\", \"name\": \"turretMotor\", \"motorType\": \"Gobilda192\" }"));
+        assertNull(p.mechanisms.get(3).turret);   // the simulator fills in RobotProfile.Turret's defaults
+        RobotProfile.Turret d = new RobotProfile.Turret();
+        assertEquals(4, d.gearRatio, 1e-9);
+        assertEquals(-180, d.minAngleDeg, 1e-9);
+        assertEquals(180, d.maxAngleDeg, 1e-9);
+    }
+
+    @Test
+    void turretNeedsAMotorType() {
+        ProfileException e = problemsWith(WITH_TURRET.replace("\"motorType\": \"Gobilda192\", \"turret\"", "\"turret\""));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("turretMotor") && s.contains(".motorType: missing")), e.getMessage());
+    }
+
+    @Test
+    void badTurretSettingsAreReported() {
+        ProfileException e = problemsWith(WITH_TURRET
+                .replace("\"gearRatio\": 4", "\"gearRatio\": 0, \"startAngleDeg\": 200")
+                .replace("\"minAngleDeg\": -180", "\"minAngleDeg\": 10")
+                .replace("\"offsetXIn\": -3.5", "\"offsetXIn\": -12"));
+        String all = String.join("\n", e.problems());
+        assertTrue(all.contains(".turret.gearRatio: motor turns per turret turn"), all);
+        assertTrue(all.contains(".turret.minAngleDeg: the clockwise hard stop"), all);
+        assertTrue(all.contains(".turret.startAngleDeg: must be between the hard stops"), all);
+        assertTrue(all.contains(".turret.offsetXIn: inches forward of the robot's center"), all);
+    }
+
+    @Test
+    void ballsTurretMustBeATurret() {
+        String balls = ",\n  \"balls\": { \"intake\": null, \"feeder\": \"windMill\", \"gate\": \"pusher\", \"launcher\": null, \"turret\": \"%s\" }\n}";
+        String base = WITH_TURRET.substring(0, WITH_TURRET.lastIndexOf('}'));
+        assertEquals("turretMotor", parse(base + balls.formatted("turretMotor")).balls.turret);
+        ProfileException e = problemsWith(base + balls.formatted("pusher"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("balls.turret: \"pusher\" is a servo; it needs to be a turret")), e.getMessage());
+        assertNull(parse(base + ",\n  \"balls\": { \"intake\": null, \"launcher\": null } }").balls.turret,
+                "no turret unless the profile names one");
+    }
 }
