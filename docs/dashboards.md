@@ -35,7 +35,7 @@ Partytime lab: dashboards
 ## What doesn't (yet)
 
 - **Camera streams**: the simulator has no camera.
-- **Gamepads from the browser**: use a real gamepad or the simulator's virtual one.
+- **Gamepads from the browser or a plugged-in controller**: drive with the on-screen gamepad in the simulator window. virtual_robot picks one or the other when it is built (`USE_VIRTUAL_GAMEPAD` in its `Config.java`), and it is set to the on-screen one.
 - **Battery voltage**: the simulator has no battery; FTC Dashboard leaves it blank.
 - **Stopping during INIT**: the simulator can only stop an OpMode after START.
 - **Hardware configurations** (FTC Dashboard's config editor): robots are described by

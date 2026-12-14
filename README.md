@@ -14,7 +14,7 @@ Each season repo (`bc4hstem-<YYYY>-<YYYY>-<game>`) includes this lab, so student
 
 From a terminal: `./gradlew :Simulation:run`
 
-> 🚧 Under construction. Setup, SourceTree, branching and Workbench guides are coming.
+> Student setup, SourceTree and branching guides live in each season repo's `docs/` folder. The Workbench is in [Robot profiles](docs/robot-profiles.md).
 
 - [Robot profiles: describe your robot to the simulator](docs/robot-profiles.md)
 - [Mechanisms: flywheel, servos and game pieces in the simulator](docs/mechanisms.md)
