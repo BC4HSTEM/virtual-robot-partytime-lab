@@ -94,26 +94,26 @@
           "minimum": 1,
           "maximum": 50,
           "default": 8,
-          "description": "The HIVE tips when its upward CELL weighs this many POLLEN. Team rule: 8, with 4 preloaded"
+          "description": "The HIVE tips when its upward CELL weighs this many POLLEN. Team rule: 8 for an empty CELL; the 2 starting NECTAR weigh 4"
         },
         "nectarAsPollen": {
           "type": "number",
           "minimum": 0,
           "maximum": 10,
-          "default": 0,
-          "description": "How heavy one NECTAR is, in POLLEN. 0: NECTAR doesn't count toward a TIP"
+          "default": 2,
+          "description": "How heavy one NECTAR is, in POLLEN. Team rule: 2"
         },
         "startPollen": {
           "type": "integer",
           "minimum": 0,
-          "default": 4,
-          "description": "POLLEN preloaded in each upward CELL at the start"
+          "default": 0,
+          "description": "POLLEN preloaded in each upward CELL at the start, if any"
         },
         "startNectar": {
           "type": "integer",
           "minimum": 0,
-          "default": 3,
-          "description": "NECTAR in each upward CELL at the start (manual 10.3.1)"
+          "default": 2,
+          "description": "NECTAR in each upward CELL at the start (game manual: 2)"
         },
         "spillOnTip": {
           "type": "boolean",

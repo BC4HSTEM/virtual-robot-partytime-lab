@@ -56,16 +56,16 @@ public final class FieldSetup {
         /** Assumption: height of the upward CELL's opening above the tiles. Not in the manual. */
         public double openingHeightIn = 50;
         /**
-         * The HIVE tips when its upward CELL weighs this many POLLEN (§9.6 only says "enough"). Team rule: it tips at
-         * 8 POLLEN; 4 are preloaded, so 4 scored tip a fresh HIVE and 8 tip it after each TIP.
+         * The HIVE tips when its upward CELL weighs this many POLLEN (§9.6 only says "enough"). Team rule: 8 POLLEN tip
+         * an empty CELL, and 4 POLLEN tip the starting CELL with its 2 NECTAR, so a NECTAR weighs 2 POLLEN.
          */
         public double tipAtPollen = 8;
-        /** How heavy a NECTAR is, counted in POLLEN. 0: NECTAR doesn't count toward a TIP (team rule, to confirm). */
-        public double nectarAsPollen = 0;
-        /** POLLEN preloaded in each upward CELL at the start. */
-        public int startPollen = 4;
-        /** NECTAR in each upward CELL at the start (§10.3.1: 3). */
-        public int startNectar = 3;
+        /** How heavy a NECTAR is, counted in POLLEN (team rule: 2, so the 2 starting NECTAR weigh 4). */
+        public double nectarAsPollen = 2;
+        /** POLLEN preloaded in each upward CELL at the start (none in the manual). */
+        public int startPollen = 0;
+        /** NECTAR in each upward CELL at the start (the game manual: 2). */
+        public int startNectar = 2;
         /**
          * Assumption: on a TIP the pieces in the CELL that turns down spill onto the tiles below it (G409 talks
          * about pieces that "spill out of a TIPPED HIVE"). POLLEN becomes field pieces again; NECTAR isn't simulated

@@ -168,7 +168,7 @@ class BallSimTest {
         step(s, 60);
         assertEquals(0, s.inAir());
         assertEquals(0, s.onField(), "caught, not landed");
-        assertEquals(8, red.pieces(), "3 NECTAR + 4 preloaded POLLEN + 1");
+        assertEquals(3, red.pieces(), "2 NECTAR + 1");
     }
 
     @Test
@@ -189,7 +189,7 @@ class BallSimTest {
         for (int i = 0; i < 4; i++) dropOver(s, c[0], c[1]);
         step(s, 60);
         assertEquals(1, red.tips());
-        assertEquals(8, s.onField(), "all 8 POLLEN spilled out; NECTAR isn't on the floor");
+        assertEquals(4, s.onField(), "the 4 POLLEN spilled out; NECTAR isn't on the floor");
         s.resetAtNextStep();
         step(s, 1);
         assertEquals(0, red.tips(), "next INIT puts the HIVE back");
