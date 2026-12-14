@@ -68,6 +68,8 @@ public final class BallSim {
     private final HiveGame game;
     private final HiveView hiveView;
     private volatile boolean opModeStarted, opModeAutonomous;
+    private volatile boolean opModeLoaded = true;   // the robot says otherwise between STOP and INIT
+    private boolean autoJustEnded;             // STOP came after an AUTO had started: a TELEOP INIT carries on
     private HiveGame.RobotPose lastPose;
 
     private final List<Body> fieldBalls = new ArrayList<>();
@@ -136,12 +138,19 @@ public final class BallSim {
      * it is an {@code @Autonomous} (AUTO, 0:30) or not (TELEOP, 2:00).
      */
     public void setOpModeState(boolean started, boolean autonomous) {
+        setOpModeState(started, autonomous, true);
+    }
+
+    /** As above, plus whether an OpMode is loaded at all (false between STOP and the next INIT). */
+    public void setOpModeState(boolean started, boolean autonomous, boolean loaded) {
         opModeStarted = started;
         opModeAutonomous = autonomous;
+        opModeLoaded = loaded;
     }
 
     /** STOP pressed: a period still running ends here and is scored as it stands. */
     public synchronized void stopMatch() {
+        autoJustEnded = game.clock().period() == org.bc4hstem.lab.game.MatchClock.Period.AUTO;
         if (lastPose != null) game.stop(lastPose);
     }
 
@@ -177,7 +186,10 @@ public final class BallSim {
     /** The feeder turned this many degrees (positive = feeding). Called by the robot every step. */
     public void addFeederDegrees(double degrees) { feederDegrees += degrees; feederAngleDeg += degrees; }
 
-    /** Next INIT puts every ball back where it started. */
+    /**
+     * Next INIT puts every ball back where it started, except a TELEOP INIT right after an AUTO: then the
+     * match goes on, with the score, the HIVES and every piece where the AUTO left them.
+     */
     public synchronized void resetAtNextStep() { resetPending = true; }
 
     /**
@@ -190,7 +202,11 @@ public final class BallSim {
     public synchronized void step(double millis, double robotX, double robotY, double heading,
                                   double robotVx, double robotVy, double halfSizeM) {
         double dt = millis / 1000;
-        if (resetPending) resetToStart();
+        if (resetPending && opModeLoaded) {
+            if (autoJustEnded && !opModeAutonomous) carryOnToTeleop();
+            else resetToStart();
+            autoJustEnded = false;
+        }
 
         if (path != null) {
             intake(dt, robotX, robotY, heading, halfSizeM);
@@ -363,6 +379,14 @@ public final class BallSim {
             case "right" -> new double[]{fy, -fx};
             default -> new double[]{fx, fy};
         };
+    }
+
+    private void carryOnToTeleop() {
+        resetPending = false;
+        flights.clear();
+        launchedFrom.clear();
+        game.nextPeriod();
+        System.out.println("Partytime lab: TELEOP after AUTO: the score and the pieces carry on, like a real match");
     }
 
     private void resetToStart() {

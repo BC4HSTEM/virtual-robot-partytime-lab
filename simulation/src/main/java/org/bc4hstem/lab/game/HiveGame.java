@@ -81,6 +81,17 @@ public final class HiveGame {
         return null;
     }
 
+    /**
+     * TELEOP INIT right after an AUTO: the match goes on, like on a real field. The HIVES, the score and the
+     * robot's alliance stay; only the clock goes back to before START, so START runs a 2:00 TELEOP.
+     */
+    public synchronized void nextPeriod() {
+        clock.reset();
+        wasStarted = false;
+        lateNoticeShown = false;
+        publish();
+    }
+
     /** Next INIT: HIVES back to their start, clock and score to zero. */
     public synchronized void reset() {
         for (Hive h : hives) h.reset();
