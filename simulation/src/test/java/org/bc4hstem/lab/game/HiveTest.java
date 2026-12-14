@@ -62,10 +62,11 @@ class HiveTest {
         Hive h = redHive();
         assertNull(h.add(false));
         assertNull(h.add(false));
-        assertEquals(5, h.pieces());
-        Hive.Tip tip = h.add(false);   // 3 NECTAR + 3 POLLEN = 6 (the assumption)
+        assertNull(h.add(false));
+        assertEquals(1, h.pollenToTip());
+        Hive.Tip tip = h.add(false);   // 3 NECTAR weigh 4 POLLEN, + 4 POLLEN = 8
         assertNotNull(tip);
-        assertEquals(3, tip.pollen());
+        assertEquals(4, tip.pollen());
         assertEquals(3, tip.nectar());
         assertEquals(75.0 - 13.6, tip.y(), 1e-9, "spills under the CELL that turned down");
         assertEquals(1, h.upSide());
@@ -73,8 +74,8 @@ class HiveTest {
         assertEquals(1, h.tips());
         double[] c = h.upCellCenter();
         assertTrue(h.catches(c[0], c[1], 51, c[0], c[1], 49, R), "balls now go into the other CELL");
-        for (int i = 0; i < 5; i++) assertNull(h.add(false));
-        assertNotNull(h.add(false), "an empty CELL needs all 6 to tip back");
+        for (int i = 0; i < 7; i++) assertNull(h.add(false));
+        assertNotNull(h.add(false), "an empty CELL needs 8 POLLEN to tip back");
         assertEquals(-1, h.upSide());
         assertEquals(2, h.tips());
     }
@@ -105,9 +106,9 @@ class HiveTest {
         assertEquals(java.util.List.of(), f.validate(), "the defaults are valid");
         f.hives.red.cellAxis = "z";
         f.hives.blue.upCell = 0;
-        f.hives.tipAtPieces = 2;
+        f.hives.tipAtPollen = 4;
         f.loadingZones.red = new FieldSetup.Zone(130, 0, 23, 11);
-        assertEquals(java.util.List.of("hives.startNectar: at least 0 and fewer than tipAtPieces",
+        assertEquals(java.util.List.of("hives.startNectar, startPollen: at least 0, and lighter than tipAtPollen together",
                 "hives.red.cellAxis: \"x\" or \"y\"", "hives.blue.upCell: -1 or 1",
                 "loadingZones.red: x, y, width, height inside the field (Pedro inches, 0-144)"), f.validate());
     }
@@ -122,5 +123,22 @@ class HiveTest {
         assertEquals(d.blue.y, f.hives.blue.y);
         assertEquals(d.cellSpacingIn, f.hives.cellSpacingIn);
         assertEquals(new FieldSetup.LoadingZones().blue.y, f.loadingZones.blue.y);
+    }
+
+    @Test
+    void nectarIsHeavierThanPollen() {
+        Hive h = redHive();
+        for (int i = 0; i < 3; i++) assertNull(h.add(false));
+        assertNotNull(h.add(true), "3 + 1 NECTAR weigh 5.33 POLLEN; with 3 POLLEN that is past 8");
+    }
+
+    @Test
+    void preloadedPollenCountsToo() {
+        FieldSetup.Hives cfg = new FieldSetup.Hives();
+        cfg.startPollen = 2;
+        cfg.nectarAsPollen = 2.0 / 3.0;   // 2 POLLEN + 3 NECTAR still weigh 4
+        Hive h = new Hive(Alliance.RED, cfg, cfg.red);
+        assertEquals(4, h.pollenToTip());
+        assertEquals(5, h.pieces());
     }
 }

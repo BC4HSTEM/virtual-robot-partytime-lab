@@ -56,10 +56,18 @@ public final class FieldSetup {
         /** Assumption: height of the upward CELL's opening above the tiles. Not in the manual. */
         public double openingHeightIn = 50;
         /**
-         * Assumption: the HIVE TIPS when its upward CELL holds this many pieces (starting NECTAR included).
-         * The manual (§9.6) only says "enough POLLEN or NECTAR".
+         * The HIVE is a see-saw: it TIPS when the load in its upward CELL reaches this many POLLEN. Coach's rule of
+         * thumb: an empty CELL tips at 8 POLLEN, and the starting NECTAR already counts for 4 (so 4 more POLLEN tip
+         * it). The manual (§9.6) only says "enough POLLEN or NECTAR".
          */
-        public int tipAtPieces = 6;
+        public double tipAtPollen = 8;
+        /**
+         * How heavy a NECTAR is, counted in POLLEN. 4/3 makes the 3 starting NECTAR weigh 4 POLLEN. If the field
+         * really starts with 2 POLLEN preloaded too (set {@link #startPollen} to 2), use 2/3 to keep the same rule.
+         */
+        public double nectarAsPollen = 4.0 / 3.0;
+        /** POLLEN in each upward CELL at the start, if any is preloaded. */
+        public int startPollen = 0;
         /** NECTAR in each upward CELL at the start (§10.3.1: 3). */
         public int startNectar = 3;
         /**
@@ -146,8 +154,10 @@ public final class FieldSetup {
             if (!(h.openingLengthIn > ballDiameterIn && h.openingLengthIn <= 60)) p.add("hives.openingLengthIn: longer than a ball, at most 60");
             if (!(h.openingHeightIn > 0 && h.openingHeightIn <= 120)) p.add("hives.openingHeightIn: between 0 and 120");
             if (!(h.cellSpacingIn > 0 && h.cellSpacingIn <= 60)) p.add("hives.cellSpacingIn: between 0 and 60");
-            if (h.tipAtPieces < 1 || h.tipAtPieces > 50) p.add("hives.tipAtPieces: between 1 and 50");
-            if (h.startNectar < 0 || h.startNectar >= h.tipAtPieces) p.add("hives.startNectar: at least 0 and fewer than tipAtPieces");
+            if (!(h.tipAtPollen >= 1 && h.tipAtPollen <= 50)) p.add("hives.tipAtPollen: between 1 and 50");
+            if (!(h.nectarAsPollen > 0 && h.nectarAsPollen <= 10)) p.add("hives.nectarAsPollen: above 0, at most 10");
+            if (h.startNectar < 0 || h.startPollen < 0 || h.startPollen + h.startNectar * h.nectarAsPollen >= h.tipAtPollen)
+                p.add("hives.startNectar, startPollen: at least 0, and lighter than tipAtPollen together");
             hive(p, "hives.red", h.red);
             hive(p, "hives.blue", h.blue);
         }

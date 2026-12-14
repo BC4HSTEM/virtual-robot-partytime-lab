@@ -4,7 +4,7 @@ import org.bc4hstem.lab.balls.FieldSetup;
 
 /**
  * One BioBuzz HIVE: a see-saw with two CELLS, one up and one down (Competition Manual §9.6). Pieces
- * LAUNCHED into the upward CELL stay there. When it holds enough, the HIVE TIPS: the other CELL becomes the
+ * LAUNCHED into the upward CELL stay there. When it is heavy enough, the HIVE TIPS: the other CELL becomes the
  * upward one, and what was in the old one spills out onto the tiles (§10.5.1, G409).
  *
  * <p>Plain Java in Pedro inches (origin bottom-left of the field picture, z = height above the tiles), so it can
@@ -35,7 +35,7 @@ public final class Hive {
     /** Back to the start of a match: the starting CELL up, holding its NECTAR. */
     public void reset() {
         up = startUp;
-        pollen = 0;
+        pollen = cfg.startPollen;
         nectar = cfg.startNectar;
         tips = 0;
     }
@@ -61,6 +61,12 @@ public final class Hive {
     public int pieces() { return pollen + nectar; }
 
     public int tips() { return tips; }
+
+    /** How heavy the upward CELL is, counted in POLLEN (NECTAR weighs {@code nectarAsPollen}). */
+    public double load() { return pollen + nectar * cfg.nectarAsPollen; }
+
+    /** POLLEN still needed to TIP, rounded up. */
+    public int pollenToTip() { return (int) Math.ceil(cfg.tipAtPollen - load() - 1e-9); }
 
     /** Center of a CELL seen from above, Pedro inches: side -1 or +1. */
     public double[] cellCenter(int side) {
@@ -93,7 +99,7 @@ public final class Hive {
      */
     public Tip add(boolean isNectar) {
         if (isNectar) nectar++; else pollen++;
-        if (pieces() < cfg.tipAtPieces) return null;
+        if (load() < cfg.tipAtPollen - 1e-9) return null;
         double[] spillAt = upCellCenter();
         Tip tip = new Tip(pollen, nectar, spillAt[0], spillAt[1]);
         up = -up;

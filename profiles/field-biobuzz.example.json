@@ -9,7 +9,9 @@
   "hives": {
     "cellSpacingIn": 27.2,
     "openingHeightIn": 50,
-    "tipAtPieces": 6,
+    "tipAtPollen": 8,
+    "nectarAsPollen": 1.3333,
+    "startPollen": 0,
     "startNectar": 3,
     "spillOnTip": true,
     "red": {
@@ -24,7 +26,7 @@
       "cellAxis": "y",
       "upCell": 1
     },
-    "notes": "Competition Manual (TU13) 9.6: pivot 43.95 in, CELL opening about 20 x 14 in, frame 49.46 x 38.95 in. Positions and CELL spacing from the field picture. Assumptions to check on a real HIVE: openingHeightIn (not in the manual) and tipAtPieces (9.6 only says 'enough')."
+    "notes": "Competition Manual (TU13) 9.6: pivot 43.95 in, CELL opening about 20 x 14 in, frame 49.46 x 38.95 in. Positions and CELL spacing from the field picture. Assumptions to check on a real HIVE: openingHeightIn (not in the manual) and the tip weight (coach's rule: 8 POLLEN, or 4 with the starting NECTAR; 9.6 only says 'enough')."
   },
   "loadingZones": {
     "red": {

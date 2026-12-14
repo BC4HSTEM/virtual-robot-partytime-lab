@@ -107,8 +107,8 @@ public final class HiveGame {
             String counts = clock.running() ? "" : clock.period() == MatchClock.Period.NONE
                     ? " (before START: no points)" : " (" + clock.period() + " is over: no points)";
             if (tip == null) {
-                System.out.printf("Partytime lab: %s in the %s HIVE's upward CELL: %d of %d to TIP%s%n",
-                        ballName, h.alliance().label(), h.pieces(), h.config().tipAtPieces, counts);
+                System.out.printf("Partytime lab: %s in the %s HIVE's upward CELL: %d more POLLEN to TIP%s%n",
+                        ballName, h.alliance().label(), h.pollenToTip(), counts);
             } else {
                 flashUntil[i] = time + TIP_FLASH_S;
                 if (clock.running()) score.tip(h.alliance(), clock.period());
@@ -259,7 +259,7 @@ public final class HiveGame {
         int[][] state = new int[hives.size()][];
         for (int i = 0; i < hives.size(); i++) {
             Hive h = hives.get(i);
-            state[i] = new int[]{h.upSide(), h.pollen(), h.nectar(), time < flashUntil[i] ? 1 : 0};
+            state[i] = new int[]{h.upSide(), h.pollen(), h.nectar(), time < flashUntil[i] ? 1 : 0, h.pollenToTip()};
         }
         MatchScore.Tally red = score.of(Alliance.RED), blue = score.of(Alliance.BLUE);
         String banner = String.format("%s     RED %d   BLUE %d", clock.display(), red.total(), blue.total());
