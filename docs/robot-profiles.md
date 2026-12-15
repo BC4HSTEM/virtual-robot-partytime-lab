@@ -2,7 +2,8 @@
 
 A **robot profile** describes one real robot for the simulator: its drivetrain, its odometry, and every
 motor and servo, under the **same hardware names** as TeamCode and the Driver Hub configuration.
-The simulator builds the **Partytime Profile Bot** from it, so the team's real code runs unchanged.
+The simulator builds the **Partytime Profile Bot** (mecanum) or the **Partytime Tank Bot** (tank) from it,
+picked automatically from `drivetrain.type`, so the team's real code runs unchanged.
 No Java is written per robot.
 
 A season repo keeps one file per robot: `robot-profiles/<id>.json` (for example `mentors.json`, `green.json`, `orange.json`).
@@ -15,7 +16,7 @@ A season repo keeps one file per robot: `robot-profiles/<id>.json` (for example 
 | One run only | `./gradlew :Simulation:run -Plab.profile=orange` |
 | No profile at all (standalone lab) | the bundled example, which uses virtual_robot's own names |
 
-The simulator window opens on the Profile Bot. The console prints which profile it loaded and every hardware name the robot offers:
+The simulator window opens on the Profile Bot (or the Tank Bot, for a tank profile). The console prints which profile it loaded and every hardware name the robot offers:
 
 ```
 Partytime lab: robot profile "Mentor Bot" (mentors)
@@ -63,16 +64,48 @@ Saving writes `robot-profiles/<id>.json`. Commit it on your robot's branch like 
 
 The `$schema` line makes Android Studio and VS Code autocomplete fields and flag mistakes while you type.
 
+### Tank example
+
+A tank (two-wheel differential) robot has two drive motors, `left` and `right`:
+
+```json
+{
+  "$schema": "../lab/profiles/robot-profile.schema.json",
+  "id": "yellow",
+  "name": "Yellow Bot",
+  "drivetrain": {
+    "type": "tank",
+    "motorType": "Gobilda192",
+    "motors": { "left": "leftDrive", "right": "rightDrive" },
+    "wheelDiameterIn": 4,
+    "trackWidthIn": 16
+  },
+  "localizer": { "type": "driveEncoders" },
+  "mechanisms": []
+}
+```
+
+- A ready-made copy is bundled with the lab: `simulation/src/main/resources/lab/profiles/example-tank.json`.
+- `wheelDiameterIn` (default 4) and `trackWidthIn` (left-to-right wheel distance, default 16) are optional.
+- Hardware the simulator offers: your two motor names (also `left_motor` / `right_motor`), each with an
+  encoder (`getCurrentPosition()`, `getVelocity()`), and `"imu"`: use it as `hardwareMap.get(IMU.class, "imu")`
+  (`com.qualcomm.robotcore.hardware.IMU`), same as on mecanum.
+- As on a real robot, positive power on a `FORWARD` motor drives the left wheel backward: reverse the left motor.
+- `localizer` `driveEncoders`: your code works out the pose itself from the two drive encoders and the IMU
+  heading; the simulator just provides them. A Pinpoint (`"pinpoint"`) works on a tank robot too.
+- Mechanisms, game pieces, LEDs, turret and the HIVES work the same as on a mecanum robot.
+
 ## Fields
 
 | Field | Meaning |
 |---|---|
 | `id` | Lowercase, matches the file name and the `bots/<id>/main` branch |
 | `name`, `color` | Shown in the simulator: the chassis color and the first letter as a badge |
-| `drivetrain.type` | `mecanum` (tank and others come later) |
+| `drivetrain.type` | `mecanum` or `tank` (X-drive and swerve come later) |
 | `drivetrain.motorType` | Simulator motor model for the wheels (see below) |
-| `drivetrain.motors` | Wheel position → hardware name |
-| `localizer` | `{ "type": "pinpoint", "name": "odo" }` or `{ "type": "none" }` |
+| `drivetrain.motors` | Wheel position → hardware name. Mecanum: `frontLeft`, `frontRight`, `backLeft`, `backRight`. Tank: `left`, `right` |
+| `drivetrain.wheelDiameterIn`, `drivetrain.trackWidthIn` | Tank only, optional: wheel diameter (default 4 in) and left-to-right wheel distance (default 16 in) |
+| `localizer` | `{ "type": "pinpoint", "name": "odo" }`, `{ "type": "driveEncoders" }` (your code uses the drive encoders and IMU) or `{ "type": "none" }` |
 | `batteryVolts` | Optional, default 12.5. Lower voltage means a lower top speed for every motor |
 | `balls` | Optional: how game pieces move through the robot (intake, feeder, gate, launcher, and the turret that aims it). See [Mechanisms: game pieces](mechanisms.md#game-pieces) |
 | `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)), or `turret` (needs `motorType`, optional `turret` block: `gearRatio`, `minAngleDeg`, `maxAngleDeg`, `offsetXIn`, `offsetYIn`, `startAngleDeg`, see [Mechanisms](mechanisms.md#turret)) |
@@ -92,6 +125,7 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
 | Part | Fidelity |
 |---|---|
 | Mecanum drive | upstream's physics model (mass, motor torque, friction), the one virtual_robot recommends for Pedro |
+| Tank drive | two wheels: they roll at their motors' speed, the robot can't slide sideways, friction limits the push. Encoders count, the IMU turns |
 | Pinpoint | reports the ideal robot pose. Pod offsets and directions are not modelled yet |
 | Flywheels | physical model: spin-up, top speed, battery voltage, velocity control, shots. See [Mechanisms](mechanisms.md) |
 | Servos | move at their spec-sheet speed; `getPosition()` returns the command, as on the robot |
@@ -109,9 +143,30 @@ Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev),
   - After START, pose changes only correct the odometry. The robot doesn't jump.
   - A reset to (0, 0, 0) (Pinpoint `resetPosAndIMU`) means "count from here", so it doesn't move the robot.
   - Turn it off with `lab.startPose=off` in `gradle.properties`.
+- **Robots without a Pinpoint:** see [Start pose without a Pinpoint](#start-pose-without-a-pinpoint).
 - **Quick check without clicking:** `./gradlew :Simulation:run -Plab.autoInit="Blue Auto 1"` picks that OpMode and presses INIT.
+
+## Start pose without a Pinpoint
+
+Every profile robot (mecanum and tank) has one extra, simulator-only device: **`simStartPose`**, a Pinpoint
+whose `setPosition(...)` before START puts the robot there on the field (same Pedro coordinates as above). It
+only places the robot: it doesn't change what the robot's own Pinpoint (e.g. `odo`) reads. The real robot has
+no such device, so ask for it in a way that gives `null` there:
+
+```java
+GoBildaPinpointDriver simStartPose;
+try {
+    simStartPose = hardwareMap.get(GoBildaPinpointDriver.class, "simStartPose");   // simulator only
+} catch (RuntimeException e) {
+    simStartPose = null;                                                          // real robot: not configured
+}
+if (simStartPose != null) simStartPose.setPosition(startPose);   // in init, before START
+```
+
+(Use `get` with `try`/`catch`, not `hardwareMap.tryGet(...)`: the simulator's `tryGet` is not public.)
 
 ## Known limits
 
-- Upstream's own names (`front_left_motor`, `pinpoint`, `imu`, ...) also exist on the Profile Bot. Don't reuse them for mechanisms.
+- Upstream's own names (`front_left_motor`, `left_motor`, `pinpoint`, `imu`, `simStartPose`, ...) also exist on the profile robots. Don't reuse them for mechanisms.
+- The robot list in the simulator shows both Partytime robots. The one that doesn't match the profile's `drivetrain.type` refuses to load; the simulator already picks the right one for you.
 - OpModes written for a different robot (for example the starter bot's `left_drive`/`right_drive`) can't find their hardware and stop at init. That's expected.

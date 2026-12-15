@@ -221,7 +221,7 @@ Pieces live in two files:
 | `capacity`, `preload` | Most pieces it holds; pieces loaded at every INIT | 4, 4 |
 | `intake`, `intakeSide`, `intakeWidthIn` | Motor that picks pieces up (positive power = in, negative spits one out), which side, how wide | `intake`, front, 12 |
 | `feeder`, `degreesPerBall` | CR servo or motor that moves pieces to the launcher; one piece per this many degrees turned forward (360 ÷ slots) | `windMill`, 90 |
-| `gate`, `gateOpenAbove` / `gateOpenBelow` | Servo that must be open, using its *real* (lagging) position; `null` for no gate | `pusher`, above 0.5 |
+| `gate`, `gateOpenAbove` / `gateOpenBelow` | Servo that must be open, using its *real* (lagging) position. Leave `gate` out (or `null`) for no gate: pieces go straight to the launcher | no gate; above 0.5 |
 | `launcher`, `launchSide`, `launchAngleDeg`, `launchHeightIn` | Flywheel that launches; which side; hood angle; height pieces leave from | `launcher`, front, 45°, 12 in |
 | `turret` | A `turret` mechanism that aims the launcher: pieces leave from its pivot, the way it points, instead of out of `launchSide`. See [Turret](#turret) | none |
 

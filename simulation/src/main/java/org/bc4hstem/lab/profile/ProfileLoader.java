@@ -27,14 +27,50 @@ public final class ProfileLoader {
     /** Used when no profile is chosen (the standalone lab build). */
     public static final String EXAMPLE_RESOURCE = "/lab/profiles/example-mecanum.json";
 
+    /** Mecanum wheel positions. */
     public static final List<String> WHEELS = List.of("frontLeft", "frontRight", "backLeft", "backRight");
-    public static final Set<String> DRIVETRAINS = Set.of("mecanum");
-    public static final Set<String> LOCALIZERS = Set.of("pinpoint", "none");
+    /** Tank (two-wheel differential) wheel positions. */
+    public static final List<String> TANK_WHEELS = List.of("left", "right");
+    public static final List<String> DRIVETRAINS = List.of("mecanum", "tank");
+    public static final List<String> LOCALIZERS = List.of("pinpoint", "driveEncoders", "none");
     public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo", "led", "turret");
 
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Gson PLAIN = new Gson();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping()
+            .registerTypeAdapter(RobotProfile.Balls.class, new BallsAdapter()).create();
+
+    /**
+     * Writes "intake": null (and feeder, launcher) when the robot has none. Left out, they would read back as
+     * their defaults ("intake", ...), so a robot without an intake couldn't be saved and loaded again.
+     */
+    private static final class BallsAdapter extends com.google.gson.TypeAdapter<RobotProfile.Balls> {
+        private static final Set<String> NAMED_DEFAULTS = Set.of("intake", "feeder", "launcher");
+
+        @Override
+        public void write(com.google.gson.stream.JsonWriter out, RobotProfile.Balls b) throws IOException {
+            if (b == null) { out.nullValue(); return; }
+            com.google.gson.JsonObject tree = PLAIN.toJsonTree(b).getAsJsonObject();
+            com.google.gson.JsonObject ordered = new com.google.gson.JsonObject();
+            for (java.lang.reflect.Field f : RobotProfile.Balls.class.getFields()) {
+                if (tree.has(f.getName())) ordered.add(f.getName(), tree.get(f.getName()));
+                else if (NAMED_DEFAULTS.contains(f.getName())) ordered.add(f.getName(), com.google.gson.JsonNull.INSTANCE);
+            }
+            boolean nulls = out.getSerializeNulls();
+            out.setSerializeNulls(true);
+            try {
+                PLAIN.getAdapter(com.google.gson.JsonElement.class).write(out, ordered);
+            } finally {
+                out.setSerializeNulls(nulls);
+            }
+        }
+
+        @Override
+        public RobotProfile.Balls read(com.google.gson.stream.JsonReader in) throws IOException {
+            return PLAIN.fromJson(in, RobotProfile.Balls.class);
+        }
+    }
 
     private ProfileLoader() {}
 
@@ -71,6 +107,8 @@ public final class ProfileLoader {
             throw new ProfileException(source, List.of("not valid JSON: " + e.getMessage()));
         }
         if (p == null) throw new ProfileException(source, List.of("file is empty"));
+        // Only a Pinpoint has a hardware name; otherwise drop the default "pinpoint" so it isn't saved or shown.
+        if (p.localizer != null && !"pinpoint".equals(p.localizer.type)) p.localizer.name = null;
         List<String> problems = validate(p);
         if (!problems.isEmpty()) throw new ProfileException(source, problems);
         return p;
@@ -109,15 +147,25 @@ public final class ProfileLoader {
             if (p.drivetrain.type == null) problems.add("drivetrain.type: missing (use " + DRIVETRAINS + ")");
             else if (!oneOf(DRIVETRAINS, p.drivetrain.type)) problems.add("drivetrain.type: \"" + p.drivetrain.type + "\" is not supported yet (supported: " + DRIVETRAINS + ")");
             checkMotorType("drivetrain.motorType", p.drivetrain.motorType, problems);
-            for (String wheel : WHEELS) {
+            List<String> wheels = wheelsFor(p.drivetrain.type);
+            String kind = p.drivetrain.isTank() ? "a tank drivetrain has two wheels, " : "a mecanum drivetrain has four wheels, ";
+            for (String wheel : wheels) {
                 String n = p.drivetrain.motors == null ? null : p.drivetrain.motors.get(wheel);
-                if (n == null || n.isBlank()) problems.add("drivetrain.motors." + wheel + ": missing hardware name");
+                if (n == null || n.isBlank()) problems.add("drivetrain.motors." + wheel + ": missing hardware name (" + kind + wheels + ")");
                 else claim(n, "drivetrain.motors." + wheel, names, problems);
             }
             if (p.drivetrain.motors != null) {
                 for (String key : p.drivetrain.motors.keySet()) {
-                    if (!WHEELS.contains(key)) problems.add("drivetrain.motors." + key + ": unknown wheel (use " + WHEELS + ")");
+                    if (!wheels.contains(key)) problems.add("drivetrain.motors." + key + ": unknown wheel (" + kind + "use " + wheels + ")");
                 }
+            }
+            Double d = p.drivetrain.wheelDiameterIn, t = p.drivetrain.trackWidthIn;
+            if (!p.drivetrain.isTank()) {
+                if (d != null) problems.add("drivetrain.wheelDiameterIn: only for tank drivetrains (the simulator's mecanum wheels are 4 in)");
+                if (t != null) problems.add("drivetrain.trackWidthIn: only for tank drivetrains");
+            } else {
+                if (d != null && !(d >= 1 && d <= 8)) problems.add("drivetrain.wheelDiameterIn: between 1 and 8 inches (default 4)");
+                if (t != null && !(t >= 4 && t <= 18)) problems.add("drivetrain.trackWidthIn: left-to-right wheel distance, between 4 and 18 inches (default 16)");
             }
         }
 
@@ -152,6 +200,11 @@ public final class ProfileLoader {
         return problems;
     }
 
+    /** The wheel names a drivetrain type uses in {@code drivetrain.motors}. */
+    public static List<String> wheelsFor(String drivetrainType) {
+        return "tank".equals(drivetrainType) ? TANK_WHEELS : WHEELS;
+    }
+
     public static final List<String> SIDES = List.of("front", "back", "left", "right");
 
     private static void checkBalls(RobotProfile p, List<String> problems) {
@@ -182,7 +235,7 @@ public final class ProfileLoader {
         else if (!types.contains(m.type)) problems.add(where + ": \"" + name + "\" is a " + m.type + "; it needs to be a " + String.join(" or ", types));
     }
 
-    private static boolean oneOf(Set<String> allowed, String value) {
+    private static boolean oneOf(java.util.Collection<String> allowed, String value) {
         return value != null && allowed.contains(value);   // Set.of(...).contains(null) throws
     }
 
