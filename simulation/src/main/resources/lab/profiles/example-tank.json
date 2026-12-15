@@ -1,0 +1,20 @@
+{
+  "id": "example-tank",
+  "name": "Example Tank",
+  "color": "#4cc9f0",
+  "notes": "Bundled with the lab: a two-wheel tank robot under virtual_robot's own names. Copy it into robot-profiles/ to start a tank robot.",
+  "drivetrain": {
+    "type": "tank",
+    "motorType": "Gobilda192",
+    "motors": {
+      "left": "left_motor",
+      "right": "right_motor"
+    },
+    "wheelDiameterIn": 4.0,
+    "trackWidthIn": 16.0
+  },
+  "localizer": {
+    "type": "driveEncoders"
+  },
+  "mechanisms": []
+}

@@ -208,4 +208,90 @@ class ProfileLoaderTest {
         assertNull(parse(base + ",\n  \"balls\": { \"intake\": null, \"launcher\": null } }").balls.turret,
                 "no turret unless the profile names one");
     }
+
+    // ---- tank drivetrains ------------------------------------------------------------------------
+
+    private static final String TANK = """
+            {
+              "id": "tanky", "name": "Tanky",
+              "drivetrain": { "type": "tank", "motorType": "Gobilda192", "wheelDiameterIn": 3.5, "trackWidthIn": 14,
+                "motors": { "left": "leftDrive", "right": "rightDrive" } },
+              "localizer": { "type": "driveEncoders" }
+            }""";
+
+    @Test
+    void tankProfileLoads() {
+        RobotProfile p = parse(TANK);
+        assertTrue(p.drivetrain.isTank());
+        assertEquals("leftDrive", p.drivetrain.motors.get("left"));
+        assertEquals(3.5, p.drivetrain.wheelDiameterInOrDefault());
+        assertEquals(14, p.drivetrain.trackWidthInOrDefault());
+        assertEquals("driveEncoders", p.localizer.type);
+        assertEquals(ProfileLoader.toJson(p), ProfileLoader.toJson(parse(ProfileLoader.toJson(p))), "saves and reloads the same");
+    }
+
+    @Test
+    void tankWheelSizesAreOptional() {
+        RobotProfile p = parse(TANK.replace("\"wheelDiameterIn\": 3.5, \"trackWidthIn\": 14,", ""));
+        assertEquals(RobotProfile.Drivetrain.DEFAULT_WHEEL_DIAMETER_IN, p.drivetrain.wheelDiameterInOrDefault());
+        assertEquals(RobotProfile.Drivetrain.DEFAULT_TRACK_WIDTH_IN, p.drivetrain.trackWidthInOrDefault());
+    }
+
+    @Test
+    void tankCanUseAPinpoint() {
+        assertEquals("odo", parse(TANK.replace("{ \"type\": \"driveEncoders\" }", "{ \"type\": \"pinpoint\", \"name\": \"odo\" }")).localizer.name);
+    }
+
+    @Test
+    void tankNeedsLeftAndRight() {
+        ProfileException e = problemsWith(TANK.replace("\"right\": \"rightDrive\"", "\"frontRight\": \"rightDrive\""));
+        String all = String.join("\n", e.problems());
+        assertTrue(all.contains("drivetrain.motors.right: missing hardware name (a tank drivetrain has two wheels, [left, right])"), all);
+        assertTrue(all.contains("drivetrain.motors.frontRight: unknown wheel"), all);
+    }
+
+    @Test
+    void mecanumWheelNamesOnATankAreExplained() {
+        ProfileException e = problemsWith(VALID.replace("\"type\": \"mecanum\"", "\"type\": \"tank\""));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("drivetrain.motors.left: missing")), e.getMessage());
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("drivetrain.motors.frontLeft: unknown wheel (a tank drivetrain has two wheels")), e.getMessage());
+    }
+
+    @Test
+    void badTankSizesAreReported() {
+        ProfileException e = problemsWith(TANK.replace("3.5", "20").replace("14,", "30,"));
+        String all = String.join("\n", e.problems());
+        assertTrue(all.contains("drivetrain.wheelDiameterIn: between 1 and 8 inches"), all);
+        assertTrue(all.contains("drivetrain.trackWidthIn: left-to-right wheel distance"), all);
+    }
+
+    @Test
+    void wheelSizesAreOnlyForTank() {
+        ProfileException e = problemsWith(VALID.replace("\"motorType\": \"Gobilda192\",", "\"motorType\": \"Gobilda192\", \"trackWidthIn\": 14,"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("drivetrain.trackWidthIn: only for tank drivetrains")), e.getMessage());
+    }
+
+    @Test
+    void unknownDrivetrainListsTheChoices() {
+        ProfileException e = problemsWith(TANK.replace("\"tank\"", "\"swerve\""));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("\"swerve\" is not supported yet (supported: [mecanum, tank])")), e.getMessage());
+    }
+
+    @Test
+    void ballsWithoutAGateHaveNoGate() {
+        String balls = ",\n  \"balls\": { \"feeder\": \"windMill\", \"launcher\": null, \"intake\": null }\n}";
+        RobotProfile p = parse(VALID.substring(0, VALID.lastIndexOf('}')) + balls);
+        assertNull(p.balls.gate, "leaving \"gate\" out means no gate");
+        assertEquals(ProfileLoader.toJson(p), ProfileLoader.toJson(parse(ProfileLoader.toJson(p))), "and it saves that way");
+    }
+
+    @Test
+    void bundledTankExampleIsValidAndFormatted() throws Exception {
+        try (var in = ProfileLoader.class.getResourceAsStream("/lab/profiles/example-tank.json")) {
+            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");   // Windows checkouts
+            RobotProfile p = parse(text);
+            assertTrue(p.drivetrain.isTank());
+            assertEquals(ProfileLoader.toJson(p), text, "in the layout the Workbench saves");
+        }
+    }
 }

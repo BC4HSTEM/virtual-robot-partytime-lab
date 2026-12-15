@@ -63,7 +63,8 @@ public class WorkbenchApp extends Application {
     /** Names the simulator robot always has (upstream's own devices), so code using them still works. */
     private static final Set<String> BUILT_IN = Set.of("imu", "pinpoint", "color_sensor", "voltage_sensor",
             "front_distance", "back_distance", "left_distance", "right_distance",
-            "front_left_motor", "front_right_motor", "back_left_motor", "back_right_motor");
+            "front_left_motor", "front_right_motor", "back_left_motor", "back_right_motor",
+            "left_motor", "right_motor", "simStartPose");
     private static final List<String> MOTORS = Arrays.stream(MotorType.values()).map(Enum::name).toList();
 
     static Path profilesDir = Path.of("robot-profiles");
@@ -87,7 +88,10 @@ public class WorkbenchApp extends Application {
     private final ColorPicker colorPicker = new ColorPicker();
     private final ComboBox<String> driveType = new ComboBox<>();
     private final ComboBox<String> driveMotor = new ComboBox<>();
-    private final Map<String, TextField> wheelFields = new LinkedHashMap<>();
+    private final Map<String, TextField> wheelFields = new LinkedHashMap<>();   // mecanum and tank wheels; only one set shows
+    private final Map<String, Label> wheelLabels = new LinkedHashMap<>();
+    private final TextField wheelDiameterField = new TextField(), trackWidthField = new TextField();   // tank only
+    private final Label wheelDiameterLabel = new Label("Wheel Ø (in)"), trackWidthLabel = new Label("Track width (in)");
     private final ComboBox<String> localizerType = new ComboBox<>();
     private final TextField localizerName = new TextField();
     private final VBox mechanismRows = new VBox(6);
@@ -192,7 +196,8 @@ public class WorkbenchApp extends Application {
         g.addRow(r++, new Label("Battery (V)"), batteryField);
 
         g.add(heading("Drivetrain"), 0, r++, 2, 1);
-        driveType.getItems().setAll("mecanum");
+        driveType.getItems().setAll(ProfileLoader.DRIVETRAINS);
+        driveType.setTooltip(new Tooltip("mecanum: four wheels (frontLeft, frontRight, backLeft, backRight)\ntank: two drive wheels (left, right)"));
         g.addRow(r++, new Label("Type"), driveType);
         driveMotor.getItems().setAll(MOTORS);
         driveMotor.setMaxWidth(Double.MAX_VALUE);
@@ -203,16 +208,28 @@ public class WorkbenchApp extends Application {
         motorFacts.setMaxWidth(300);
         motorFacts.setStyle("-fx-text-fill: #374151; -fx-font-size: 12px;");
         g.add(motorFacts, 0, r++, 2, 1);
-        for (String wheel : List.of("frontLeft", "frontRight", "backLeft", "backRight")) {
+        List<String> allWheels = new ArrayList<>(ProfileLoader.WHEELS);
+        allWheels.addAll(ProfileLoader.TANK_WHEELS);
+        for (String wheel : allWheels) {
             TextField f = new TextField();
             f.setPromptText("hardware name");
             focusHighlights(f, wheel);
             wheelFields.put(wheel, f);
-            g.addRow(r++, new Label(wheel), f);
+            Label l = new Label(wheel);
+            wheelLabels.put(wheel, l);
+            g.addRow(r++, l, f);
         }
+        wheelDiameterField.setPromptText("default 4");
+        wheelDiameterField.setTooltip(new Tooltip("Drive wheel diameter in inches. Sets ticks per inch and top speed."));
+        trackWidthField.setPromptText("default 16");
+        trackWidthField.setTooltip(new Tooltip("Distance between the left and right wheels, center to center, inches.\nWider = turns more slowly for the same wheel speeds."));
+        g.addRow(r++, wheelDiameterLabel, wheelDiameterField);
+        g.addRow(r++, trackWidthLabel, trackWidthField);
 
         g.add(heading("Odometry"), 0, r++, 2, 1);
-        localizerType.getItems().setAll("pinpoint", "none");
+        localizerType.getItems().setAll(ProfileLoader.LOCALIZERS);
+        localizerType.setTooltip(new Tooltip("pinpoint: a goBILDA Pinpoint (give its hardware name)\n"
+                + "driveEncoders: your code works out the pose from the drive motor encoders and the IMU\nnone: no odometry"));
         g.addRow(r++, new Label("Type"), localizerType);
         localizerName.setPromptText("e.g. odo");
         focusHighlights(localizerName, "localizer");
@@ -234,6 +251,8 @@ public class WorkbenchApp extends Application {
         driveType.valueProperty().addListener(edit);
         driveMotor.valueProperty().addListener(edit);
         wheelFields.values().forEach(f -> f.textProperty().addListener(edit));
+        wheelDiameterField.textProperty().addListener(edit);
+        trackWidthField.textProperty().addListener(edit);
         localizerType.valueProperty().addListener(edit);
         localizerName.textProperty().addListener(edit);
         batteryField.textProperty().addListener(edit);
@@ -487,6 +506,8 @@ public class WorkbenchApp extends Application {
             driveType.setValue(p.drivetrain.type);
             driveMotor.setValue(p.drivetrain.motorType);
             wheelFields.forEach((k, f) -> f.setText(nz(p.drivetrain.motors == null ? null : p.drivetrain.motors.get(k))));
+            wheelDiameterField.setText(p.drivetrain.wheelDiameterIn == null ? "" : num(p.drivetrain.wheelDiameterIn));
+            trackWidthField.setText(p.drivetrain.trackWidthIn == null ? "" : num(p.drivetrain.trackWidthIn));
             localizerType.setValue(p.localizer.type);
             localizerName.setText(nz(p.localizer.name));
             batteryField.setText(p.batteryVolts == null ? "" : String.valueOf(p.batteryVolts));
@@ -556,9 +577,20 @@ public class WorkbenchApp extends Application {
         current.color = toHex(colorPicker.getValue());
         current.drivetrain.type = driveType.getValue();
         current.drivetrain.motorType = driveMotor.getValue();
+        // Only the wheels of the chosen drivetrain: mecanum has four, tank two (left, right).
+        boolean tank = current.drivetrain.isTank();
+        List<String> wheels = ProfileLoader.wheelsFor(current.drivetrain.type);
         Map<String, String> motors = new LinkedHashMap<>();
-        wheelFields.forEach((k, f) -> motors.put(k, f.getText().trim()));
+        wheelFields.forEach((k, f) -> {
+            boolean shown = wheels.contains(k);
+            f.setVisible(shown); f.setManaged(shown);
+            wheelLabels.get(k).setVisible(shown); wheelLabels.get(k).setManaged(shown);
+            if (shown) motors.put(k, f.getText().trim());
+        });
         current.drivetrain.motors = motors;
+        for (Node n : List.of(wheelDiameterField, trackWidthField, wheelDiameterLabel, trackWidthLabel)) { n.setVisible(tank); n.setManaged(tank); }
+        current.drivetrain.wheelDiameterIn = tank ? optional(wheelDiameterField) : null;
+        current.drivetrain.trackWidthIn = tank ? optional(trackWidthField) : null;
         current.localizer.type = localizerType.getValue();
         current.localizer.name = "pinpoint".equals(localizerType.getValue()) ? localizerName.getText().trim() : null;
         localizerName.setDisable(!"pinpoint".equals(localizerType.getValue()));
@@ -570,7 +602,8 @@ public class WorkbenchApp extends Application {
         try { current.batteryVolts = volts.isEmpty() ? null : Double.parseDouble(volts); }
         catch (NumberFormatException e) { current.batteryVolts = -1.0; }   // reported by the checks
 
-        motorFacts.setText(motorFactsText(current.drivetrain.motorType));
+        motorFacts.setText(motorFactsText(current.drivetrain.motorType,
+                tank ? current.drivetrain.wheelDiameterInOrDefault() : MotorInfo.WHEEL_DIAMETER_IN));
         List<String> found = ProfileLoader.validate(current);
         problems.getItems().setAll(found.isEmpty() ? List.of("✓ Ready to save and simulate") : found.stream().map(s -> "✗ " + s).toList());
         valid = found.isEmpty();
@@ -659,12 +692,19 @@ public class WorkbenchApp extends Application {
     }
 
     static String motorFactsText(String motorType) {
+        return motorFactsText(motorType, MotorInfo.WHEEL_DIAMETER_IN);
+    }
+
+    /** Facts about the drive motors on wheels of this diameter (tank wheels can be any size; mecanum are 4 in). */
+    static String motorFactsText(String motorType, double wheelDiameterIn) {
         try {
             MotorInfo m = MotorInfo.of(motorType);
+            double ticksPerInch = m.ticksPerRev() / (Math.PI * wheelDiameterIn);
+            double topSpeed = m.simMaxRpm() / 60.0 * Math.PI * wheelDiameterIn;
             return String.format("%s%nSimulator: %.0f RPM max, %.1f encoder ticks per turn.%n"
-                            + "On %.0f in wheels: %.1f ticks per inch, top speed about %.0f in/s (%.1f m/s).",
-                    m.realName(), m.simMaxRpm(), m.ticksPerRev(), MotorInfo.WHEEL_DIAMETER_IN, m.ticksPerInch(),
-                    m.topSpeedInPerSec(), m.topSpeedInPerSec() * 0.0254);
+                            + "On %s in wheels: %.1f ticks per inch, top speed about %.0f in/s (%.1f m/s).",
+                    m.realName(), m.simMaxRpm(), m.ticksPerRev(), num(wheelDiameterIn), ticksPerInch,
+                    topSpeed, topSpeed * 0.0254);
         } catch (RuntimeException e) {
             return "Pick the motor model on the wheels.";
         }
@@ -882,6 +922,11 @@ public class WorkbenchApp extends Application {
     }
 
     /** A number from a form field; -1 if it isn't one, so the checks report it. */
+    /** A blank field is "use the default" (null); a bad number is -1, which the checks report. */
+    private static Double optional(TextField f) {
+        return f.getText().trim().isEmpty() ? null : parse(f);
+    }
+
     private static double parse(TextField f) {
         try { return Double.parseDouble(f.getText().trim()); } catch (NumberFormatException e) { return -1; }
     }

@@ -11,7 +11,8 @@ import org.bc4hstem.lab.profile.RobotProfile;
 import java.util.Map;
 
 /**
- * Top-down drawing of a robot profile: chassis, wheels with their hardware names, mecanum rollers,
+ * Top-down drawing of a robot profile: chassis, wheels with their hardware names (four mecanum wheels with
+ * their rollers, or two tank wheels with tread),
  * the Pinpoint and its axes, and the mechanisms. Redrawn on every edit.
  */
 final class RobotDiagram {
@@ -24,7 +25,7 @@ final class RobotDiagram {
     private RobotDiagram() {}
 
     /**
-     * @param highlight the part being edited: a wheel key (frontLeft...), "localizer", "mech:<index>", or null
+     * @param highlight the part being edited: a wheel key (frontLeft..., or left/right for tank), "localizer", "mech:<index>", or null
      */
     static void draw(GraphicsContext g, double w, double h, RobotProfile p, String highlight) {
         g.setFill(BACKGROUND);
@@ -60,12 +61,21 @@ final class RobotDiagram {
         String badge = p.name == null || p.name.isBlank() ? "?" : p.name.substring(0, 1).toUpperCase();
         g.fillText(badge, cx + size * 0.28, cy + size * 0.3);   // corner, clear of the Pinpoint
 
-        // wheels: 4 in of 18 in, inset slightly
-        double ww = size * 0.16, wh = size * 0.26;
-        drawWheel(g, "frontLeft", left - ww * 0.35, top + size * 0.04, ww, wh, true, p, highlight, true);
-        drawWheel(g, "frontRight", left + size - ww * 0.65, top + size * 0.04, ww, wh, false, p, highlight, false);
-        drawWheel(g, "backLeft", left - ww * 0.35, top + size * 0.96 - wh, ww, wh, false, p, highlight, true);
-        drawWheel(g, "backRight", left + size - ww * 0.65, top + size * 0.96 - wh, ww, wh, true, p, highlight, false);
+        if (p.drivetrain.isTank()) {
+            // two drive wheels, one each side in the middle, at the track width and wheel size from the profile
+            double k = size / 18.0;   // pixels per inch
+            double ww = size * 0.13, wh = Math.min(size * 0.5, p.drivetrain.wheelDiameterInOrDefault() * k);
+            double halfTrack = Math.min(9, p.drivetrain.trackWidthInOrDefault() / 2) * k;
+            drawWheel(g, "left", cx - halfTrack - ww / 2, cy - wh / 2, ww, wh, null, p, highlight, true);
+            drawWheel(g, "right", cx + halfTrack - ww / 2, cy - wh / 2, ww, wh, null, p, highlight, false);
+        } else {
+            // wheels: 4 in of 18 in, inset slightly
+            double ww = size * 0.16, wh = size * 0.26;
+            drawWheel(g, "frontLeft", left - ww * 0.35, top + size * 0.04, ww, wh, true, p, highlight, true);
+            drawWheel(g, "frontRight", left + size - ww * 0.65, top + size * 0.04, ww, wh, false, p, highlight, false);
+            drawWheel(g, "backLeft", left - ww * 0.35, top + size * 0.96 - wh, ww, wh, false, p, highlight, true);
+            drawWheel(g, "backRight", left + size - ww * 0.65, top + size * 0.96 - wh, ww, wh, true, p, highlight, false);
+        }
 
         // turrets: a disc at the pivot, the barrel at the start angle and the hard-stop range (under the Pinpoint and the game-piece parts)
         if (p.mechanisms != null) {
@@ -90,6 +100,13 @@ final class RobotDiagram {
             g.setFont(Font.font("System", FontWeight.BOLD, 12));
             g.setTextBaseline(VPos.TOP);
             g.fillText("Pinpoint \"" + nz(p.localizer.name) + "\"", cx, cy + s / 2 + 4);
+        }
+
+        if (p.localizer != null && "driveEncoders".equals(p.localizer.type)) {
+            g.setFill("localizer".equals(highlight) ? HIGHLIGHT : Color.web("#111a2e", 0.85));
+            g.setFont(Font.font("System", FontWeight.BOLD, 11));
+            g.setTextBaseline(VPos.CENTER);
+            g.fillText("odometry: drive encoders + IMU", cx, cy + size * 0.12);
         }
 
         // game-piece path: intake roller and launcher wheel on their sides
@@ -166,8 +183,9 @@ final class RobotDiagram {
         g.setTextAlign(TextAlignment.CENTER);
     }
 
+    /** @param backslash mecanum roller direction, or null for a plain (tank) wheel with tread lines */
     private static void drawWheel(GraphicsContext g, String key, double x, double y, double w, double h,
-                                  boolean backslash, RobotProfile p, String highlight, boolean labelLeft) {
+                                  Boolean backslash, RobotProfile p, String highlight, boolean labelLeft) {
         boolean hl = key.equals(highlight);
         g.setFill(WHEEL);
         g.fillRoundRect(x, y, w, h, 6, 6);
@@ -181,9 +199,13 @@ final class RobotDiagram {
         g.clip();
         g.setStroke(Color.web("#8a96ad"));
         g.setLineWidth(2);
-        for (double t = -w; t < h + w; t += h / 6) {
-            if (backslash) g.strokeLine(x, y + t, x + w, y + t + w);
-            else g.strokeLine(x, y + t + w, x + w, y + t);
+        if (backslash == null) {
+            for (double t = h / 8; t < h; t += h / 8) g.strokeLine(x, y + t, x + w, y + t);
+        } else {
+            for (double t = -w; t < h + w; t += h / 6) {
+                if (backslash) g.strokeLine(x, y + t, x + w, y + t + w);
+                else g.strokeLine(x, y + t + w, x + w, y + t);
+            }
         }
         g.restore();
 

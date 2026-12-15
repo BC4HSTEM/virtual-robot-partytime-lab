@@ -15,25 +15,34 @@
       "type": "object",
       "required": ["type", "motorType", "motors"],
       "properties": {
-        "type": { "enum": ["mecanum"], "description": "Tank, X-drive and swerve come later" },
+        "type": { "enum": ["mecanum", "tank"], "description": "mecanum: four wheels (frontLeft, frontRight, backLeft, backRight). tank: two-wheel differential drive (left, right). X-drive and swerve come later" },
         "motorType": { "$ref": "#/$defs/motorType" },
         "motors": {
           "type": "object",
-          "description": "Wheel position -> hardware name",
-          "required": ["frontLeft", "frontRight", "backLeft", "backRight"],
+          "description": "Wheel position -> hardware name. Mecanum: frontLeft, frontRight, backLeft, backRight. Tank: left, right",
           "properties": {
             "frontLeft": { "type": "string" }, "frontRight": { "type": "string" },
-            "backLeft": { "type": "string" }, "backRight": { "type": "string" }
+            "backLeft": { "type": "string" }, "backRight": { "type": "string" },
+            "left": { "type": "string" }, "right": { "type": "string" }
           },
           "additionalProperties": false
-        }
+        },
+        "wheelDiameterIn": { "type": "number", "minimum": 1, "maximum": 8, "default": 4, "description": "Tank only: drive wheel diameter, inches" },
+        "trackWidthIn": { "type": "number", "minimum": 4, "maximum": 18, "default": 16, "description": "Tank only: left-to-right wheel distance, center to center, inches" }
+      },
+      "if": { "properties": { "type": { "const": "tank" } } },
+      "then": { "properties": { "motors": { "required": ["left", "right"], "propertyNames": { "enum": ["left", "right"] } } } },
+      "else": {
+        "properties": { "motors": { "required": ["frontLeft", "frontRight", "backLeft", "backRight"],
+          "propertyNames": { "enum": ["frontLeft", "frontRight", "backLeft", "backRight"] } } },
+        "not": { "anyOf": [ { "required": ["wheelDiameterIn"] }, { "required": ["trackWidthIn"] } ] }
       }
     },
     "localizer": {
       "type": "object",
       "properties": {
-        "type": { "enum": ["pinpoint", "none"] },
-        "name": { "type": "string", "description": "Hardware name of the Pinpoint, e.g. odo" }
+        "type": { "enum": ["pinpoint", "driveEncoders", "none"], "description": "pinpoint: a goBILDA Pinpoint. driveEncoders: TeamCode works out the pose from the drive motor encoders and the IMU (the simulator provides both). none: no odometry" },
+        "name": { "type": "string", "description": "Hardware name of the Pinpoint, e.g. odo. Only for type pinpoint" }
       }
     },
     "balls": {
@@ -48,7 +57,7 @@
         "intakeWidthIn": { "type": "number", "exclusiveMinimum": 0, "maximum": 18, "default": 12 },
         "feeder": { "type": ["string", "null"], "default": "windMill", "description": "CR servo or motor; positive power feeds" },
         "degreesPerBall": { "type": "number", "exclusiveMinimum": 0, "maximum": 3600, "default": 90, "description": "Feeder turn per piece: 360 / slots" },
-        "gate": { "type": ["string", "null"], "default": "pusher", "description": "Servo that must be open for pieces to reach the launcher" },
+        "gate": { "type": ["string", "null"], "default": null, "description": "Servo that must be open for pieces to reach the launcher. Leave out (or null) for none: pieces go straight through" },
         "gateOpenAbove": { "type": ["number", "null"], "default": 0.5 },
         "gateOpenBelow": { "type": ["number", "null"] },
         "launcher": { "type": ["string", "null"], "default": "launcher", "description": "A flywheel mechanism" },

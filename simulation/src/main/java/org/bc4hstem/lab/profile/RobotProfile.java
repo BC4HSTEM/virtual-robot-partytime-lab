@@ -39,18 +39,43 @@ public final class RobotProfile {
     }
 
     public static final class Drivetrain {
-        /** "mecanum" (tank, X-drive, swerve come later). */
+        /** "mecanum" (four wheels) or "tank" (two-wheel differential drive). X-drive and swerve come later. */
         public String type = "mecanum";
         /** Simulator motor model, e.g. "Gobilda192" (goBILDA 19.2:1, 312 RPM). */
         public String motorType = "Gobilda192";
-        /** Wheel position -> hardware name. Keys: frontLeft, frontRight, backLeft, backRight. */
+        /**
+         * Wheel position -> hardware name. Mecanum keys: frontLeft, frontRight, backLeft, backRight.
+         * Tank keys: left, right.
+         */
         public Map<String, String> motors = new LinkedHashMap<>();
+        /** Tank only: drive wheel diameter in inches (default 4). */
+        public Double wheelDiameterIn;
+        /** Tank only: distance between the left and right wheels, center to center, in inches (default 16). */
+        public Double trackWidthIn;
+
+        public static final double DEFAULT_WHEEL_DIAMETER_IN = 4.0;
+        public static final double DEFAULT_TRACK_WIDTH_IN = 16.0;
+
+        public boolean isTank() {
+            return "tank".equals(type);
+        }
+
+        public double wheelDiameterInOrDefault() {
+            return wheelDiameterIn == null ? DEFAULT_WHEEL_DIAMETER_IN : wheelDiameterIn;
+        }
+
+        public double trackWidthInOrDefault() {
+            return trackWidthIn == null ? DEFAULT_TRACK_WIDTH_IN : trackWidthIn;
+        }
     }
 
     public static final class Localizer {
-        /** "pinpoint" or "none". */
+        /**
+         * "pinpoint" (a goBILDA Pinpoint), "driveEncoders" (TeamCode works out the pose itself from the drive
+         * motor encoders and the IMU; the simulator only provides those) or "none".
+         */
         public String type = "pinpoint";
-        /** Hardware name of the Pinpoint, e.g. "odo". */
+        /** Hardware name of the Pinpoint, e.g. "odo". Only for type "pinpoint". */
         public String name = "pinpoint";
     }
 
@@ -147,8 +172,8 @@ public final class RobotProfile {
         /** How far the feeder turns to deliver one ball (360 ÷ slots). */
         public double degreesPerBall = 90;
 
-        /** Servo that must be open for balls to reach the launcher, or null for none. */
-        public String gate = "pusher";
+        /** Servo that must be open for balls to reach the launcher. Leave out (or null) for none: balls go straight through. */
+        public String gate;
         /** The gate is open when the servo is above this position... */
         public Double gateOpenAbove = 0.5;
         /** ...or below this one (use one of the two). */

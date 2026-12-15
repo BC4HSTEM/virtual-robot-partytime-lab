@@ -11,12 +11,13 @@ import org.bc4hstem.lab.dashboards.Dashboards;
 import org.bc4hstem.lab.profile.ProfileException;
 import org.bc4hstem.lab.profile.ProfileLoader;
 import javafx.stage.Stage;
-import virtual_robot.robots.classes.PartytimeProfileBot;
+import virtual_robot.robots.classes.ProfileBots;
 
 import java.lang.reflect.Field;
 
 /**
- * Partytime lab: upstream's window, with one change: it opens on the Partytime Profile Bot instead of upstream's
+ * Partytime lab: upstream's window, with one change: it opens on the Partytime Profile Bot (or Tank Bot, for a
+ * tank profile) instead of upstream's
  * default robot. Upstream's default ({@code Config.DEFAULT_BOT}) is a constant we can't set from
  * outside, so we pick our robot in the dropdown right after the window opens, exactly as a student
  * would. Other robots stay in the dropdown. It also starts FTC Dashboard and Panels (see
@@ -117,10 +118,11 @@ public class LabApplication extends VirtualRobotApplication {
     private static void selectProfileBot(VirtualRobotController controller) {
         try {
             ComboBox<Class<?>> robots = (ComboBox<Class<?>>) field(controller, "cbxConfig");
-            robots.setValue(PartytimeProfileBot.class);   // fires setConfig, which builds the robot
+            // Mecanum or tank, from the profile's drivetrain.type
+            robots.setValue(ProfileBots.botClassForSelectedProfile());   // fires setConfig, which builds the robot
         } catch (ReflectiveOperationException | RuntimeException e) {
             System.out.println("Partytime lab: could not pre-select the Profile Bot (" + e
-                    + "). Pick \"Partytime Profile Bot\" in the robot dropdown.");
+                    + "). Pick \"Partytime Profile Bot\" (mecanum) or \"Partytime Tank Bot\" in the robot dropdown.");
         }
     }
 
