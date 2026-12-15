@@ -36,7 +36,8 @@ public class PartytimeTankBot extends TankDriveBase implements ProfileParts.Plac
 
     public PartytimeTankBot() {
         super(MotorType.valueOf(tankProfile().drivetrain.motorType),
-                tankProfile().drivetrain.wheelDiameterInOrDefault(), tankProfile().drivetrain.trackWidthInOrDefault());
+                tankProfile().drivetrain.wheelDiameterInOrDefault(), tankProfile().drivetrain.trackWidthInOrDefault(),
+                tankProfile().drivetrain.rightMotorReversed());
         parts = new ProfileParts(ProfileParts.profile(), controller);
     }
 

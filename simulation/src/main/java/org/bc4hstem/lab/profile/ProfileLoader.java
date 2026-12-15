@@ -163,9 +163,12 @@ public final class ProfileLoader {
             if (!p.drivetrain.isTank()) {
                 if (d != null) problems.add("drivetrain.wheelDiameterIn: only for tank drivetrains (the simulator's mecanum wheels are 4 in)");
                 if (t != null) problems.add("drivetrain.trackWidthIn: only for tank drivetrains");
+                if (p.drivetrain.reversedMotor != null) problems.add("drivetrain.reversedMotor: only for tank drivetrains");
             } else {
                 if (d != null && !(d >= 1 && d <= 8)) problems.add("drivetrain.wheelDiameterIn: between 1 and 8 inches (default 4)");
                 if (t != null && !(t >= 4 && t <= 18)) problems.add("drivetrain.trackWidthIn: left-to-right wheel distance, between 4 and 18 inches (default 16)");
+                String r = p.drivetrain.reversedMotor;
+                if (r != null && !r.equals("left") && !r.equals("right")) problems.add("drivetrain.reversedMotor: \"left\" or \"right\" (the motor TeamCode reverses to drive forward)");
             }
         }
 

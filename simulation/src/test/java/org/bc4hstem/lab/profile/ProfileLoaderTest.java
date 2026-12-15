@@ -238,6 +238,12 @@ class ProfileLoaderTest {
     }
 
     @Test
+    void tankReversedMotorDefaultsToLeft() {
+        assertFalse(parse(TANK).drivetrain.rightMotorReversed());
+        assertTrue(parse(TANK.replace("\"trackWidthIn\": 14,", "\"trackWidthIn\": 14, \"reversedMotor\": \"right\",")).drivetrain.rightMotorReversed());
+    }
+
+    @Test
     void tankCanUseAPinpoint() {
         assertEquals("odo", parse(TANK.replace("{ \"type\": \"driveEncoders\" }", "{ \"type\": \"pinpoint\", \"name\": \"odo\" }")).localizer.name);
     }

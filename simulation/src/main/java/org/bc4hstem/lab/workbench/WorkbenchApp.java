@@ -591,6 +591,7 @@ public class WorkbenchApp extends Application {
         for (Node n : List.of(wheelDiameterField, trackWidthField, wheelDiameterLabel, trackWidthLabel)) { n.setVisible(tank); n.setManaged(tank); }
         current.drivetrain.wheelDiameterIn = tank ? optional(wheelDiameterField) : null;
         current.drivetrain.trackWidthIn = tank ? optional(trackWidthField) : null;
+        if (!tank) current.drivetrain.reversedMotor = null; // tank only; kept as the profile file says (no field yet)
         current.localizer.type = localizerType.getValue();
         current.localizer.name = "pinpoint".equals(localizerType.getValue()) ? localizerName.getText().trim() : null;
         localizerName.setDisable(!"pinpoint".equals(localizerType.getValue()));

@@ -52,6 +52,11 @@ public final class RobotProfile {
         public Double wheelDiameterIn;
         /** Tank only: distance between the left and right wheels, center to center, in inches (default 16). */
         public Double trackWidthIn;
+        /**
+         * Tank only: the motor TeamCode sets to REVERSE so the robot drives forward, "left" (default) or "right".
+         * It depends on how the motors and any gears are mounted: copy what works on the real robot.
+         */
+        public String reversedMotor;
 
         public static final double DEFAULT_WHEEL_DIAMETER_IN = 4.0;
         public static final double DEFAULT_TRACK_WIDTH_IN = 16.0;
@@ -66,6 +71,11 @@ public final class RobotProfile {
 
         public double trackWidthInOrDefault() {
             return trackWidthIn == null ? DEFAULT_TRACK_WIDTH_IN : trackWidthIn;
+        }
+
+        /** Tank only: true when the right motor, not the left, is the one TeamCode reverses. */
+        public boolean rightMotorReversed() {
+            return "right".equals(reversedMotor);
         }
     }
 
