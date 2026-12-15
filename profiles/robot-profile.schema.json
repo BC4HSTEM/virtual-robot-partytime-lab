@@ -28,14 +28,15 @@
           "additionalProperties": false
         },
         "wheelDiameterIn": { "type": "number", "minimum": 1, "maximum": 8, "default": 4, "description": "Tank only: drive wheel diameter, inches" },
-        "trackWidthIn": { "type": "number", "minimum": 4, "maximum": 18, "default": 16, "description": "Tank only: left-to-right wheel distance, center to center, inches" }
+        "trackWidthIn": { "type": "number", "minimum": 4, "maximum": 18, "default": 16, "description": "Tank only: left-to-right wheel distance, center to center, inches" },
+        "reversedMotor": { "enum": ["left", "right"], "default": "left", "description": "Tank only: the motor TeamCode sets to REVERSE so the robot drives forward. Depends on how the motors and gears are mounted: copy what works on the real robot" }
       },
       "if": { "properties": { "type": { "const": "tank" } } },
       "then": { "properties": { "motors": { "required": ["left", "right"], "propertyNames": { "enum": ["left", "right"] } } } },
       "else": {
         "properties": { "motors": { "required": ["frontLeft", "frontRight", "backLeft", "backRight"],
           "propertyNames": { "enum": ["frontLeft", "frontRight", "backLeft", "backRight"] } } },
-        "not": { "anyOf": [ { "required": ["wheelDiameterIn"] }, { "required": ["trackWidthIn"] } ] }
+        "not": { "anyOf": [ { "required": ["wheelDiameterIn"] }, { "required": ["trackWidthIn"] }, { "required": ["reversedMotor"] } ] }
       }
     },
     "localizer": {

@@ -33,13 +33,17 @@ import virtual_robot.util.Vel2D;
  *
  * <p>How it drives: each wheel rolls at the speed its motor turns, the robot can't slide sideways, and the wheels
  * push the robot (with friction limits) toward that speed and turn rate. As on a real robot, positive power on a
- * FORWARD motor turns the left wheel backward, so TeamCode reverses the left motor (as for mecanum).
+ * FORWARD motor turns the left wheel backward, so TeamCode reverses the left motor (as for mecanum). A robot
+ * whose motors or gears are mounted the other way round reverses the right motor instead (the profile's
+ * {@code drivetrain.reversedMotor}).
  */
 public abstract class TankDriveBase extends VirtualBot {
 
     public final MotorType MOTOR_TYPE;
     private final double wheelDiameterMeters;
     private final double trackWidthMeters;
+    /** +1 or -1 per side: which way a FORWARD motor's positive power rolls that wheel (+ = robot forward). */
+    private final double leftSign, rightSign;
 
     private DcMotorExImpl leftMotor;
     private DcMotorExImpl rightMotor;
@@ -53,7 +57,15 @@ public abstract class TankDriveBase extends VirtualBot {
     private double maxWheelForce;
 
     protected TankDriveBase(MotorType driveMotorType, double wheelDiameterInches, double trackWidthInches) {
+        this(driveMotorType, wheelDiameterInches, trackWidthInches, false);
+    }
+
+    /** @param rightMotorReversed true when TeamCode reverses the right motor (not the left) to drive forward */
+    protected TankDriveBase(MotorType driveMotorType, double wheelDiameterInches, double trackWidthInches,
+                            boolean rightMotorReversed) {
         super();
+        leftSign = rightMotorReversed ? 1 : -1;
+        rightSign = -leftSign;
         MOTOR_TYPE = driveMotorType;
         wheelDiameterMeters = wheelDiameterInches / VirtualField.INCHES_PER_METER;
         trackWidthMeters = trackWidthInches / VirtualField.INCHES_PER_METER;
@@ -104,10 +116,10 @@ public abstract class TankDriveBase extends VirtualBot {
         double seconds = millis / 1000.0;
 
         // How fast each wheel rolls, from how far its motor turned (meters per second, + = robot forward).
-        // The motors face outward, so the left one turns the other way for "forward".
+        // The motors face outward, so one side turns the other way for "forward" (usually the left one).
         double metersPerTick = Math.PI * wheelDiameterMeters / MOTOR_TYPE.TICKS_PER_ROTATION;
-        double leftSpeed = -leftMotor.update(millis) * metersPerTick / seconds;
-        double rightSpeed = rightMotor.update(millis) * metersPerTick / seconds;
+        double leftSpeed = leftSign * leftMotor.update(millis) * metersPerTick / seconds;
+        double rightSpeed = rightSign * rightMotor.update(millis) * metersPerTick / seconds;
 
         // Differential drive: the robot moves at the average wheel speed and turns with the difference.
         double targetSpeed = (leftSpeed + rightSpeed) / 2.0;
