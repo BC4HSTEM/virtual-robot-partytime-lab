@@ -288,7 +288,7 @@ class ProfileLoaderTest {
     @Test
     void bundledTankExampleIsValidAndFormatted() throws Exception {
         try (var in = ProfileLoader.class.getResourceAsStream("/lab/profiles/example-tank.json")) {
-            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");   // Windows checkouts
             RobotProfile p = parse(text);
             assertTrue(p.drivetrain.isTank());
             assertEquals(ProfileLoader.toJson(p), text, "in the layout the Workbench saves");
