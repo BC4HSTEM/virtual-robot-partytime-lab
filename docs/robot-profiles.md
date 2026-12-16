@@ -109,6 +109,7 @@ A tank (two-wheel differential) robot has two drive motors, `left` and `right`:
 | `localizer` | `{ "type": "pinpoint", "name": "odo" }`, `{ "type": "driveEncoders" }` (your code uses the drive encoders and IMU) or `{ "type": "none" }` |
 | `batteryVolts` | Optional, default 12.5. Lower voltage means a lower top speed for every motor |
 | `balls` | Optional: how game pieces move through the robot (intake, feeder, gate, launcher, and the turret that aims it). See [Mechanisms: game pieces](mechanisms.md#game-pieces) |
+| `otherDevices` | Optional: `[{ "name": "imu", "type": "ControlHubImuBHI260AP" }]`, devices on hub ports that aren't simulated. See [Hubs and ports](#hubs-and-ports) |
 | `wiring` | Optional: hub ports, `{ "control": { "motor0": "frontLeft", ... }, "expansion": { ... } }`. See [Hubs and ports](#hubs-and-ports) |
 | `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)), or `turret` (needs `motorType`, optional `turret` block: `gearRatio`, `minAngleDeg`, `maxAngleDeg`, `offsetXIn`, `offsetYIn`, `startAngleDeg`, see [Mechanisms](mechanisms.md#turret)) |
 
@@ -137,14 +138,44 @@ its code. When a wire comes loose or a hub is swapped, the team can see where ev
 }
 ```
 
+### The robot uses the same map
+
+Saving in the Workbench (or `./gradlew :Simulation:formatProfiles`) also writes the robot's Driver Hub
+configuration, `TeamCode/src/main/res/xml/<id>.xml` (dashes become underscores: `mentors_green.xml`).
+Files there ship inside the robot app, so the robot and GitHub can't disagree:
+
+1. Commit the profile and the `.xml` together, then build and install the app (Run TeamCode).
+2. On the Driver Hub: ⋮ > Configure Robot. The robot's configuration is in the list, marked read-only
+   because it comes with the app. Activate it.
+3. To change a port, change it in the Workbench, Save, commit, and install the app again. A read-only
+   configuration can't be changed on the Driver Hub by accident.
+
+**Check Robot Profiles** (and CI on every pull request) fails if the `.xml` doesn't match the profile,
+for example after someone edited one but not the other.
+
+Devices the simulator doesn't model (the IMU, color and distance sensors, touch sensors) still need a
+port and a type for the Driver Hub. Type the name on its port, then pick the type under **Other
+devices**; they are saved as `otherDevices` in the profile. The Control Hub's own IMU is
+`ControlHubImuBHI260AP` on newer hubs and `LynxEmbeddedIMU` (BNO055) on older ones; Configure Robot on
+the Driver Hub shows which one a hub has.
+
+**Starting from a robot that is already configured:** copy its file off the Control Hub (it is
+`/sdcard/FIRST/<configuration name>.xml`, e.g. `adb pull /sdcard/FIRST/robot.xml`), then use **Read a
+Driver Hub file…** in the Hubs & ports tab. The Workbench fills in the ports and the other devices
+and lists anything it skipped.
+
+Not supported yet: webcams (they are listed by serial number, not on a hub port) and a second
+Expansion Hub. A robot that needs them keeps a hand-made configuration for now.
+
 The checks catch the usual mistakes:
 - a port that doesn't exist (`motor4`);
 - a device on the wrong kind of port (a motor on a servo port);
-- one device on two ports.
+- one device on two ports;
+- a name on a port that is neither a mechanism nor listed in `otherDevices` with a type.
 
 Devices with no port yet show as a reminder, not an error, so a robot can be wired a little at a time.
-Wiring is optional: a profile without it works as before. The simulator doesn't use ports, so
-TeamCode still finds devices by name.
+Wiring is optional: a profile without it works as before, and no `.xml` is written. The simulator
+doesn't use ports, so TeamCode still finds devices by name.
 
 ## Checking profiles
 

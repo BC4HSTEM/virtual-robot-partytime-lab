@@ -33,6 +33,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
+import org.bc4hstem.lab.profile.DriverHubConfig;
 import org.bc4hstem.lab.profile.HubPorts;
 import org.bc4hstem.lab.profile.ProfileException;
 import org.bc4hstem.lab.profile.ProfileLoader;
@@ -119,6 +120,15 @@ public class WorkbenchApp extends Application {
     // hub ports (profile "wiring"): "control.motor0" -> its picker
     private final Map<String, ComboBox<String>> portBoxes = new LinkedHashMap<>();
     private final Label wiringFacts = new Label();
+    // devices on ports that the simulator doesn't model: name -> Driver Hub type
+    private final Map<String, String> otherTypes = new LinkedHashMap<>();
+    private final VBox otherRows = new VBox(4);
+    private final Label where = new Label();
+    private final ScrollPane hubsScroll = new ScrollPane();
+    private List<String> otherShown = List.of();
+    /** TeamCode/src/main/res/xml: where Save writes the Driver Hub configuration (null in the bare lab). */
+    private static final Path configDir = System.getProperty("lab.hardwareConfigDir") == null ? null
+            : Path.of(System.getProperty("lab.hardwareConfigDir"));
     private final javafx.scene.control.TabPane bottomTabs = new javafx.scene.control.TabPane();
 
     private final Canvas canvas = new Canvas(700, 560);
@@ -153,7 +163,8 @@ public class WorkbenchApp extends Application {
                 if (focus != null) { highlight = focus; redraw(); }
                 if ("hubs".equals(System.getProperty("lab.workbench.tab"))) bottomTabs.getSelectionModel().select(1);
                 String scrollTo = System.getProperty("lab.workbench.scroll");   // 0 = top of the form, 1 = bottom
-                if (scrollTo != null) formScroll.setVvalue(Double.parseDouble(scrollTo));
+                boolean hubsTab = "hubs".equals(System.getProperty("lab.workbench.tab"));
+                if (scrollTo != null) (hubsTab ? hubsScroll : formScroll).setVvalue(Double.parseDouble(scrollTo));
                 Platform.runLater(() -> { saveSnapshot(Path.of(snapshot)); Platform.exit(); });
             });
         }
@@ -415,13 +426,24 @@ public class WorkbenchApp extends Application {
         help.setStyle("-fx-text-fill: #374151; -fx-font-size: 12px;");
         wiringFacts.setWrapText(true);
         wiringFacts.setStyle("-fx-font-size: 12px;");
-        VBox box = new VBox(6, help, wiringFacts, hubGrid(HubPorts.CONTROL), hubGrid(HubPorts.EXPANSION));
+        Button importButton = new Button("Read a Driver Hub file…");
+        importButton.setTooltip(new Tooltip("Take the ports from a configuration file pulled off the robot (/sdcard/FIRST/<name>.xml)"));
+        importButton.setOnAction(e -> importDriverHubFile());
+        where.setWrapText(true);
+        where.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 11px;");
+        HBox top = new HBox(10, importButton, where);
+        top.setAlignment(Pos.CENTER_LEFT);
+        Label otherHelp = new Label("Devices on a port that the simulator doesn't model. The Driver Hub needs each one's type.");
+        otherHelp.setWrapText(true);
+        otherHelp.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 11px;");
+        VBox box = new VBox(6, help, top, wiringFacts, hubGrid(HubPorts.CONTROL), hubGrid(HubPorts.EXPANSION),
+                heading("Other devices"), otherHelp, otherRows);
         box.setPadding(new Insets(8, 12, 10, 12));
         box.setStyle("-fx-background-color: white;");
-        ScrollPane scroll = new ScrollPane(box);
-        scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: white;");
-        return scroll;
+        hubsScroll.setContent(box);
+        hubsScroll.setFitToWidth(true);
+        hubsScroll.setStyle("-fx-background-color: white;");
+        return hubsScroll;
     }
 
     private Node hubGrid(String hub) {
@@ -458,6 +480,104 @@ public class WorkbenchApp extends Application {
         return box;
     }
 
+    private String driverHubConfigPath() {
+        Path base = profilesDir.toAbsolutePath().getParent();
+        Path dir = configDir.toAbsolutePath();
+        String shown = base != null && dir.startsWith(base) ? base.relativize(dir).toString() : dir.toString();
+        return shown.replace('\\', '/') + "/" + (current == null ? "<id>" : DriverHubConfig.resourceName(current.id)) + ".xml";
+    }
+
+    /** Wired names that aren't simulated mechanisms, in port order. */
+    private List<String> otherNames() {
+        Map<String, HubPorts.Kind> simulated = HubPorts.devices(current);
+        List<String> out = new ArrayList<>();
+        if (current.wiring == null) return out;
+        for (String hub : HubPorts.HUBS) {
+            for (String name : HubPorts.ports(current.wiring, hub).values()) {
+                if (!simulated.containsKey(name) && !out.contains(name)) out.add(name);
+            }
+        }
+        return out;
+    }
+
+    /** The kind of port a name is on (first one found). */
+    private HubPorts.Kind kindOn(String name) {
+        for (String hub : HubPorts.HUBS) {
+            for (Map.Entry<String, String> e : HubPorts.ports(current.wiring, hub).entrySet()) {
+                if (name.equals(e.getValue())) return HubPorts.kindOf(e.getKey());
+            }
+        }
+        return null;
+    }
+
+    /** One type picker per other device; rebuilt only when the list of names changes, so typing isn't interrupted. */
+    private void refreshOtherRows() {
+        List<String> names = otherNames();
+        if (names.equals(otherShown)) return;
+        otherShown = names;
+        otherRows.getChildren().clear();
+        if (names.isEmpty()) {
+            Label none = small("None. Type a sensor's name on a port to add one.");
+            otherRows.getChildren().add(none);
+            return;
+        }
+        for (String name : names) {
+            HubPorts.Kind kind = kindOn(name);
+            ComboBox<String> type = new ComboBox<>();
+            for (HubPorts.OtherType t : HubPorts.OTHER_TYPES) if (t.kind() == kind) type.getItems().add(t.tag());
+            type.setCellFactory(lv -> otherTypeCell());
+            type.setButtonCell(otherTypeCell());
+            type.setPromptText("pick its type");
+            type.setPrefWidth(330);
+            type.setValue(otherTypes.get(name));
+            type.valueProperty().addListener((o, a, b) -> { otherTypes.put(name, b); onEdit(); });
+            Label l = new Label("\"" + name + "\"");
+            l.setMinWidth(150);
+            l.setStyle("-fx-font-size: 12px;");
+            HBox row = new HBox(8, l, type);
+            row.setAlignment(Pos.CENTER_LEFT);
+            otherRows.getChildren().add(row);
+        }
+    }
+
+    private static ListCell<String> otherTypeCell() {
+        return new ListCell<>() {
+            @Override protected void updateItem(String tag, boolean empty) {
+                super.updateItem(tag, empty);
+                HubPorts.OtherType t = empty || tag == null ? null : HubPorts.otherType(tag);
+                setText(t == null ? null : t.label() + "  (" + t.tag() + ")");
+            }
+        };
+    }
+
+    private List<RobotProfile.OtherDevice> readOtherDevices() {
+        List<RobotProfile.OtherDevice> out = new ArrayList<>();
+        for (String name : otherNames()) out.add(new RobotProfile.OtherDevice(name, otherTypes.get(name)));
+        return out.isEmpty() ? null : out;
+    }
+
+    private void importDriverHubFile() {
+        if (current == null) return;
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle("Driver Hub configuration file");
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Driver Hub configuration", "*.xml"));
+        java.io.File file = fc.showOpenDialog(stage);
+        if (file == null) return;
+        try {
+            DriverHubConfig.Read r = DriverHubConfig.read(Files.readString(file.toPath()));
+            List<String> notes = DriverHubConfig.apply(r, current);
+            show(current);
+            otherShown = List.of();
+            onEdit();
+            Alert a = new Alert(Alert.AlertType.INFORMATION, notes.isEmpty() ? "Every device matched this robot." : String.join("\n", notes));
+            a.setHeaderText("Read the ports from " + file.getName() + ". Check them, then Save.");
+            a.initOwner(stage);
+            a.show();
+        } catch (IOException | IllegalArgumentException e) {
+            alert("Couldn't read that file", e.getMessage());
+        }
+    }
+
     /** The port pickers as the profile's wiring; null when nothing is plugged in anywhere. */
     private RobotProfile.Wiring readWiring() {
         RobotProfile.Wiring w = new RobotProfile.Wiring();
@@ -471,6 +591,9 @@ public class WorkbenchApp extends Application {
     }
 
     private void fillWiring(RobotProfile p) {
+        otherTypes.clear();
+        if (p.otherDevices != null) p.otherDevices.forEach(d -> { if (d != null && d.name != null) otherTypes.put(d.name, d.type); });
+        otherShown = null;
         portBoxes.forEach((key, c) -> {
             String[] hp = key.split("\\.");
             c.setValue(HubPorts.ports(p.wiring, hp[0]).get(hp[1]));
@@ -502,6 +625,8 @@ public class WorkbenchApp extends Application {
     }
 
     private void updateWiringFacts() {
+        where.setText(configDir == null ? "In a season repo, Save also writes the Driver Hub configuration."
+                : "Save also writes " + driverHubConfigPath() + ". On the Driver Hub, activate that read-only configuration.");
         List<String> unplugged = HubPorts.unplugged(current);
         if (current.wiring == null) {
             wiringFacts.setText("Not wired yet. Pick the device on each port, or type a sensor's name.");
@@ -649,15 +774,31 @@ public class WorkbenchApp extends Application {
         try {
             Files.createDirectories(profilesDir);
             ProfileLoader.write(current, currentFile);
+            String config = writeDriverHubConfig();
             savedJson = ProfileLoader.toJson(current);
             reloadPickerKeeping();
-            status.setText("Saved " + currentFile.getFileName() + ". Commit it on your robot's branch.");
+            status.setText("Saved " + currentFile.getFileName() + (config == null ? "" : " and " + config) + ". Commit "
+                    + (config == null ? "it" : "both") + " on your robot's branch.");
             status.setStyle("-fx-text-fill: #15803d;");
         } catch (ProfileException e) {
             alert("Fix these first", String.join("\n", e.problems()));
         } catch (IOException e) {
             alert("Couldn't save", e.getMessage());
         }
+    }
+
+    /** Writes (or removes) this robot's Driver Hub configuration. Returns the file name written, or null. */
+    private String writeDriverHubConfig() throws IOException {
+        if (configDir == null) return null;
+        Path x = configDir.resolve(DriverHubConfig.resourceName(current.id) + ".xml");
+        String xml = DriverHubConfig.toXml(current);
+        if (xml == null) {
+            if (Files.isRegularFile(x) && Files.readString(x).contains(DriverHubConfig.MARKER)) Files.delete(x);
+            return null;
+        }
+        Files.createDirectories(configDir);
+        Files.writeString(x, xml, StandardCharsets.UTF_8);
+        return x.getFileName().toString();
     }
 
     private void reloadPickerKeeping() {
@@ -724,6 +865,8 @@ public class WorkbenchApp extends Application {
         current.balls = readBalls();
         refreshPortChoices();
         current.wiring = readWiring();
+        refreshOtherRows();
+        current.otherDevices = readOtherDevices();
         String volts = batteryField.getText().trim();
         try { current.batteryVolts = volts.isEmpty() ? null : Double.parseDouble(volts); }
         catch (NumberFormatException e) { current.batteryVolts = -1.0; }   // reported by the checks

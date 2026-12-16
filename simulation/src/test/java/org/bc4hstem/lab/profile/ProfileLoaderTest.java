@@ -304,14 +304,22 @@ class ProfileLoaderTest {
     // ---- wiring (hub ports) ----
 
     private static String wired(String control, String expansion) {
-        return VALID.substring(0, VALID.lastIndexOf('}')) + ", \"wiring\": { \"control\": { " + control
-                + " }, \"expansion\": { " + expansion + " } } }";
+        return wired(control, expansion, "");
     }
+
+    private static String wired(String control, String expansion, String others) {
+        return VALID.substring(0, VALID.lastIndexOf('}')) + ", \"wiring\": { \"control\": { " + control
+                + " }, \"expansion\": { " + expansion + " } }"
+                + (others.isEmpty() ? "" : ", \"otherDevices\": [ " + others + " ]") + " }";
+    }
+
+    private static final String IMU_AND_TOUCH = "{ \"name\": \"imu\", \"type\": \"ControlHubImuBHI260AP\" }, "
+            + "{ \"name\": \"touch\", \"type\": \"RevTouchSensor\" }";
 
     @Test
     void wiringLoadsAndSaysWhereEachDeviceIs() {
         RobotProfile p = parse(wired("\"motor0\": \"frontLeft\", \"servo2\": \"pusher\", \"i2c1\": \"odo\", \"i2c0\": \"imu\"",
-                "\"motor3\": \"launcher\", \"digital0\": \"touch\""));
+                "\"motor3\": \"launcher\", \"digital0\": \"touch\"", IMU_AND_TOUCH));
         assertEquals("CH M0", HubPorts.where(p, "frontLeft"));
         assertEquals("CH S2", HubPorts.where(p, "pusher"));
         assertEquals("CH I2C 1", HubPorts.where(p, "odo"));
@@ -352,5 +360,85 @@ class ProfileLoaderTest {
         RobotProfile back = parse(ProfileLoader.toJson(p));
         assertEquals("frontLeft", back.wiring.control.get("motor0"));
         assertEquals("windMill", back.wiring.expansion.get("servo5"));
+    }
+
+    @Test
+    void aWiredSensorNeedsAType() {
+        String msg = String.join("\n", problemsWith(wired("\"i2c2\": \"color\"", "")).problems());
+        assertTrue(msg.contains("what is \"color\"?"), msg);
+        msg = String.join("\n", problemsWith(wired("\"i2c2\": \"color\"", "", "{ \"name\": \"color\", \"type\": \"Colour\" }")).problems());
+        assertTrue(msg.contains("otherDevices[0] (\"color\").type: pick a device type"), msg);
+        msg = String.join("\n", problemsWith(wired("\"motor0\": \"color\"", "", "{ \"name\": \"color\", \"type\": \"RevColorSensorV3\" }")).problems());
+        assertTrue(msg.contains("\"color\" needs an i2c port, not motor"), msg);
+    }
+
+    @Test
+    void anOtherDeviceCannotShareAMechanismName() {
+        String msg = String.join("\n", problemsWith(wired("", "", "{ \"name\": \"pusher\", \"type\": \"Servo\" }")).problems());
+        assertTrue(msg.contains("already one of this robot's mechanisms"), msg);
+    }
+
+    @Test
+    void driverHubConfigurationListsEveryPortWithItsType() {
+        RobotProfile p = parse(wired("\"motor0\": \"frontLeft\", \"servo0\": \"pusher\", \"servo1\": \"windMill\", \"i2c0\": \"imu\", \"i2c1\": \"odo\", \"digital0\": \"touch\"",
+                "\"motor0\": \"launcher\"", IMU_AND_TOUCH));
+        String xml = DriverHubConfig.toXml(p);
+        assertTrue(xml.contains("<Robot type=\"FirstInspires-FTC\">"), xml);
+        assertTrue(xml.contains("<LynxUsbDevice name=\"Control Hub Portal\" serialNumber=\"(embedded)\" parentModuleAddress=\"173\">"), xml);
+        assertTrue(xml.contains("<LynxModule name=\"Expansion Hub 2\" port=\"2\">\n            <RevRoboticsUltraplanetaryHDHexMotor name=\"launcher\" port=\"0\" />"), xml);
+        assertTrue(xml.contains("<goBILDA5202SeriesMotor name=\"frontLeft\" port=\"0\" />"), xml);
+        assertTrue(xml.contains("<Servo name=\"pusher\" port=\"0\" />"), xml);
+        assertTrue(xml.contains("<ContinuousRotationServo name=\"windMill\" port=\"1\" />"), xml);
+        assertTrue(xml.contains("<ControlHubImuBHI260AP name=\"imu\" port=\"0\" bus=\"0\" />"), xml);
+        assertTrue(xml.contains("<goBILDAPinpoint name=\"odo\" port=\"0\" bus=\"1\" />"), xml);
+        assertTrue(xml.contains("<RevTouchSensor name=\"touch\" port=\"0\" />"), xml);
+        assertNull(DriverHubConfig.toXml(parse(VALID)));
+        assertEquals("mentors_green", DriverHubConfig.resourceName("mentors-green"));
+    }
+
+    @Test
+    void driverHubConfigurationReadsBackToTheSamePorts() {
+        RobotProfile p = parse(wired("\"motor0\": \"frontLeft\", \"servo0\": \"pusher\", \"i2c0\": \"imu\", \"i2c1\": \"odo\", \"digital0\": \"touch\"",
+                "\"motor0\": \"launcher\", \"servo5\": \"windMill\"", IMU_AND_TOUCH));
+        RobotProfile back = parse(ProfileLoader.toJson(p));
+        back.wiring = null;
+        back.otherDevices = null;
+        DriverHubConfig.apply(DriverHubConfig.read(DriverHubConfig.toXml(p)), back);
+        assertEquals(ProfileLoader.toJson(p), ProfileLoader.toJson(back));
+    }
+
+    /** A real Driver Hub file (another team's, 2025): two hubs, analog inputs, an OTOS, an older hub's IMU and a webcam. */
+    private static final String REAL_FILE = """
+            <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+            <Robot type="FirstInspires-FTC">
+                <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
+                    <LynxModule name="Expansion Hub 2" port="2">
+                        <goBILDA5202SeriesMotor name="launcher" port="0" />
+                        <Servo name="light_left" port="2" />
+                    </LynxModule>
+                    <LynxModule name="Control Hub" port="173">
+                        <goBILDA5202SeriesMotor name="frontLeft" port="3" />
+                        <Servo name="pusher" port="0" />
+                        <AnalogInput name="claw_position" port="1" />
+                        <SparkFunOTOS name="sensor_otos" port="0" bus="1" />
+                        <LynxEmbeddedIMU name="imu" port="0" bus="0" />
+                    </LynxModule>
+                </LynxUsbDevice>
+                <Webcam name="palmcam" serialNumber="984806E0" />
+            </Robot>
+            """;
+
+    @Test
+    void aRealDriverHubFileFillsInThePortsAndOtherDevices() {
+        RobotProfile p = parse(VALID);
+        java.util.List<String> notes = DriverHubConfig.apply(DriverHubConfig.read(REAL_FILE.strip()), p);
+        assertEquals("frontLeft", p.wiring.control.get("motor3"));
+        assertEquals("sensor_otos", p.wiring.control.get("i2c1"));
+        assertEquals("claw_position", p.wiring.control.get("analog1"));
+        assertEquals("launcher", p.wiring.expansion.get("motor0"));
+        assertEquals(java.util.List.of("light_left", "claw_position", "sensor_otos", "imu"), p.otherDevices.stream().map(d -> d.name).toList());
+        assertEquals("LynxEmbeddedIMU", p.otherDevices.get(3).type);
+        assertTrue(notes.contains("skipped palmcam (Webcam, not on a hub port)"), notes.toString());
+        assertTrue(notes.contains("\"odo\" is on this robot but not in the file"), notes.toString());
     }
 }

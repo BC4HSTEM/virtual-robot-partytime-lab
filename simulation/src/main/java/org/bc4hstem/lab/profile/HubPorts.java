@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The ports on a REV Control Hub and Expansion Hub, and which device a robot profile plugs into each
@@ -42,6 +44,33 @@ public final class HubPorts {
         public String key(int n) {
             return prefix + n;
         }
+    }
+
+    /**
+     * Driver Hub device types (XML tags, from FTC SDK 12) for devices the simulator doesn't model, with the
+     * kind of port each one goes on and a plain description for the Workbench.
+     */
+    public record OtherType(String tag, Kind kind, String label) {}
+
+    public static final List<OtherType> OTHER_TYPES = List.of(
+            new OtherType("ControlHubImuBHI260AP", Kind.I2C, "Control Hub IMU (BHI260AP, newer hubs)"),
+            new OtherType("LynxEmbeddedIMU", Kind.I2C, "Hub IMU (BNO055, older hubs)"),
+            new OtherType("RevColorSensorV3", Kind.I2C, "REV Color Sensor V3"),
+            new OtherType("REV_VL53L0X_RANGE_SENSOR", Kind.I2C, "REV 2m Distance Sensor"),
+            new OtherType("SparkFunOTOS", Kind.I2C, "SparkFun Optical Tracking Odometry Sensor"),
+            new OtherType("RevExternalImu", Kind.I2C, "REV 9-Axis IMU"),
+            new OtherType("RevTouchSensor", Kind.DIGITAL, "REV Touch Sensor"),
+            new OtherType("DigitalDevice", Kind.DIGITAL, "Digital device (limit switch, beam break)"),
+            new OtherType("AnalogInput", Kind.ANALOG, "Analog input (potentiometer, servo position)"),
+            new OtherType("goBILDA5202SeriesMotor", Kind.MOTOR, "goBILDA 5202/3/4 motor (not simulated)"),
+            new OtherType("Motor", Kind.MOTOR, "Unspecified motor (not simulated)"),
+            new OtherType("Servo", Kind.SERVO, "Servo (not simulated)"),
+            new OtherType("ContinuousRotationServo", Kind.SERVO, "Continuous rotation servo (not simulated)"));
+
+    /** The other-device type with this tag, or null. */
+    public static OtherType otherType(String tag) {
+        for (OtherType t : OTHER_TYPES) if (t.tag().equals(tag)) return t;
+        return null;
     }
 
     private HubPorts() {}
@@ -112,6 +141,18 @@ public final class HubPorts {
         return out;
     }
 
+    /** {@link #devices} plus the profile's other devices (with a known type). */
+    public static Map<String, Kind> allDevices(RobotProfile p) {
+        Map<String, Kind> out = devices(p);
+        if (p.otherDevices != null) {
+            for (RobotProfile.OtherDevice d : p.otherDevices) {
+                OtherType t = d == null ? null : otherType(d.type);
+                if (t != null && d.name != null && !out.containsKey(d.name)) out.put(d.name, t.kind());
+            }
+        }
+        return out;
+    }
+
     /** Where a device is plugged in, e.g. "CH M0", or null if the wiring doesn't say. */
     public static String where(RobotProfile p, String name) {
         if (p == null || name == null) return null;
@@ -133,8 +174,21 @@ public final class HubPorts {
 
     /** Adds every wiring mistake to {@code problems}: unknown ports, wrong kind of port, a name on two ports. */
     static void check(RobotProfile p, List<String> problems) {
+        Map<String, Kind> simulated = devices(p);
+        Set<String> others = new HashSet<>();
+        if (p.otherDevices != null) {
+            for (int i = 0; i < p.otherDevices.size(); i++) {
+                RobotProfile.OtherDevice d = p.otherDevices.get(i);
+                String at = "otherDevices[" + i + "]";
+                if (d == null || d.name == null || d.name.isBlank()) { problems.add(at + ".name: missing hardware name"); continue; }
+                at += " (\"" + d.name + "\")";
+                if (simulated.containsKey(d.name)) problems.add(at + ": \"" + d.name + "\" is already one of this robot's mechanisms");
+                else if (!others.add(d.name)) problems.add(at + ": \"" + d.name + "\" is listed twice");
+                if (otherType(d.type) == null) problems.add(at + ".type: pick a device type (" + OTHER_TYPES.stream().map(OtherType::tag).toList() + ")");
+            }
+        }
         if (p.wiring == null) return;
-        Map<String, Kind> devices = devices(p);
+        Map<String, Kind> devices = allDevices(p);
         Map<String, String> seen = new HashMap<>();
         for (String hub : HUBS) {
             for (Map.Entry<String, String> e : ports(p.wiring, hub).entrySet()) {
@@ -153,6 +207,9 @@ public final class HubPorts {
                 String before = seen.putIfAbsent(name, here);
                 if (before != null) problems.add(at + ": \"" + name + "\" is already plugged into " + before + ". A device has one port");
                 Kind needs = devices.get(name);
+                if (needs == null && !others.contains(name)) {
+                    problems.add(at + ": what is \"" + name + "\"? Add it to otherDevices with its type (Workbench: Other devices), so the Driver Hub configuration can list it");
+                }
                 if (needs != null && needs != kind) {
                     problems.add(at + ": \"" + name + "\" needs " + (needs == Kind.I2C ? "an " : "a ") + needs.prefix + " port, not " + kind.prefix);
                 }
