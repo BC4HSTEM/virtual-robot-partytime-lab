@@ -36,6 +36,7 @@ The easiest way to edit a profile: pick **Robot Workbench** in Android Studio's 
 - **Right, Checks:** problems in plain words. **Save** stays off until there are none.
 - **Right, Hardware names in TeamCode:** every name your robot code asks for. ✗ means this robot doesn't have it yet. Hover to see which files use it. A ✗ from another robot's OpMode (e.g. the starter bot's `left_drive`) is fine.
 - **New robot…** copies the current robot under a new id, e.g. `yellow`.
+- **Under the robot, Hubs & ports:** which port on the Control Hub and Expansion Hub each device is plugged into. See [Hubs and ports](#hubs-and-ports).
 
 Saving writes `robot-profiles/<id>.json`. Commit it on your robot's branch like any other change, then run **Simulate Robot**.
 
@@ -108,10 +109,42 @@ A tank (two-wheel differential) robot has two drive motors, `left` and `right`:
 | `localizer` | `{ "type": "pinpoint", "name": "odo" }`, `{ "type": "driveEncoders" }` (your code uses the drive encoders and IMU) or `{ "type": "none" }` |
 | `batteryVolts` | Optional, default 12.5. Lower voltage means a lower top speed for every motor |
 | `balls` | Optional: how game pieces move through the robot (intake, feeder, gate, launcher, and the turret that aims it). See [Mechanisms: game pieces](mechanisms.md#game-pieces) |
+| `wiring` | Optional: hub ports, `{ "control": { "motor0": "frontLeft", ... }, "expansion": { ... } }`. See [Hubs and ports](#hubs-and-ports) |
 | `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)), or `turret` (needs `motorType`, optional `turret` block: `gearRatio`, `minAngleDeg`, `maxAngleDeg`, `offsetXIn`, `offsetYIn`, `startAngleDeg`, see [Mechanisms](mechanisms.md#turret)) |
 
 Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
 `RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
+
+## Hubs and ports
+
+The profile can also say which port each device is plugged into, the same way the Driver Hub
+configuration does. It is saved in the profile, so the robot's hardware map lives on GitHub with
+its code. When a wire comes loose or a hub is swapped, the team can see where everything goes.
+
+![Hubs & ports in the Workbench](assets/workbench-hubs.png)
+
+- In the Workbench, open the **Hubs & ports** tab under the robot. Each port lists the devices that
+  fit it, then the TeamCode names this robot doesn't have yet. Type any other name, such as a sensor's.
+- The robot drawing tags each device with its port: **CH** = Control Hub (blue), **EH** = Expansion Hub
+  (purple), e.g. `CH M0`, `EH S2`, `CH I2C 1`.
+- Both hubs have the same ports: `motor0`-`motor3`, `servo0`-`servo5`, `i2c0`-`i2c3`, `digital0`-`digital7`,
+  `analog0`-`analog3`. The Control Hub's built-in IMU is on I2C bus 0, usually named `imu`.
+
+```json
+"wiring": {
+  "control":   { "motor0": "frontLeft", "motor1": "backLeft", "servo0": "pusher", "i2c0": "imu", "i2c1": "odo" },
+  "expansion": { "motor0": "launcher", "digital0": "touch" }
+}
+```
+
+The checks catch the usual mistakes:
+- a port that doesn't exist (`motor4`);
+- a device on the wrong kind of port (a motor on a servo port);
+- one device on two ports.
+
+Devices with no port yet show as a reminder, not an error, so a robot can be wired a little at a time.
+Wiring is optional: a profile without it works as before. The simulator doesn't use ports, so
+TeamCode still finds devices by name.
 
 ## Checking profiles
 

@@ -33,6 +33,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
+import org.bc4hstem.lab.profile.HubPorts;
 import org.bc4hstem.lab.profile.ProfileException;
 import org.bc4hstem.lab.profile.ProfileLoader;
 import org.bc4hstem.lab.profile.RobotProfile;
@@ -115,6 +116,11 @@ public class WorkbenchApp extends Application {
     private int plotRow = -1;          // the flywheel row being edited, or -1 for the first flywheel
     private double hoverX = -1;
 
+    // hub ports (profile "wiring"): "control.motor0" -> its picker
+    private final Map<String, ComboBox<String>> portBoxes = new LinkedHashMap<>();
+    private final Label wiringFacts = new Label();
+    private final javafx.scene.control.TabPane bottomTabs = new javafx.scene.control.TabPane();
+
     private final Canvas canvas = new Canvas(700, 560);
     private ScrollPane formScroll;
     private final ListView<String> problems = new ListView<>();
@@ -145,6 +151,7 @@ public class WorkbenchApp extends Application {
             String focus = System.getProperty("lab.workbench.highlight");
             Platform.runLater(() -> {
                 if (focus != null) { highlight = focus; redraw(); }
+                if ("hubs".equals(System.getProperty("lab.workbench.tab"))) bottomTabs.getSelectionModel().select(1);
                 String scrollTo = System.getProperty("lab.workbench.scroll");   // 0 = top of the form, 1 = bottom
                 if (scrollTo != null) formScroll.setVvalue(Double.parseDouble(scrollTo));
                 Platform.runLater(() -> { saveSnapshot(Path.of(snapshot)); Platform.exit(); });
@@ -362,7 +369,14 @@ public class WorkbenchApp extends Application {
     }
 
     private Node diagramPane() {
-        javafx.scene.control.SplitPane split = new javafx.scene.control.SplitPane(diagramOnly(), plotPane());
+        javafx.scene.control.Tab fly = new javafx.scene.control.Tab("Flywheel", plotPane());
+        javafx.scene.control.Tab hubs = new javafx.scene.control.Tab("Hubs & ports", hubsPane());
+        bottomTabs.getTabs().setAll(fly, hubs);
+        bottomTabs.setTabClosingPolicy(javafx.scene.control.TabPane.TabClosingPolicy.UNAVAILABLE);
+        javafx.scene.control.SplitPane split = new javafx.scene.control.SplitPane(diagramOnly(), bottomTabs);
+        // The hub ports need more room than the plot: raise the divider while that tab is open.
+        bottomTabs.getSelectionModel().selectedIndexProperty().addListener((o, a, b) ->
+                split.setDividerPositions(b.intValue() == 1 ? 0.5 : 0.62));
         split.setOrientation(javafx.geometry.Orientation.VERTICAL);
         split.setDividerPositions(0.62);
         return split;
@@ -393,6 +407,114 @@ public class WorkbenchApp extends Application {
         return box;
     }
 
+    /** Both hubs' ports, like the Driver Hub configuration screen: pick the device plugged into each one. */
+    private Node hubsPane() {
+        Label help = new Label("Which port is each device plugged into? Same names as the Driver Hub configuration. "
+                + "Saved in the robot profile, so it lives on GitHub with the code.");
+        help.setWrapText(true);
+        help.setStyle("-fx-text-fill: #374151; -fx-font-size: 12px;");
+        wiringFacts.setWrapText(true);
+        wiringFacts.setStyle("-fx-font-size: 12px;");
+        VBox box = new VBox(6, help, wiringFacts, hubGrid(HubPorts.CONTROL), hubGrid(HubPorts.EXPANSION));
+        box.setPadding(new Insets(8, 12, 10, 12));
+        box.setStyle("-fx-background-color: white;");
+        ScrollPane scroll = new ScrollPane(box);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white;");
+        return scroll;
+    }
+
+    private Node hubGrid(String hub) {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(4);
+        // Motors, servos and I2C side by side; digital and analog underneath.
+        for (HubPorts.Kind kind : HubPorts.Kind.values()) {
+            boolean lower = kind == HubPorts.Kind.DIGITAL || kind == HubPorts.Kind.ANALOG;
+            int col = lower ? kind.ordinal() - HubPorts.Kind.DIGITAL.ordinal() : kind.ordinal();
+            int top = lower ? HubPorts.Kind.SERVO.count + 1 : 0;
+            Label title = new Label(kind.title);
+            title.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: " + (lower ? "6" : "0") + " 0 0 0;");
+            grid.add(title, col, top);
+            for (int n = 0; n < kind.count; n++) {
+                ComboBox<String> c = new ComboBox<>();
+                c.setEditable(true);
+                c.setPrefWidth(150);
+                c.setStyle("-fx-font-size: 12px;");
+                String port = kind.key(n);
+                if (HubPorts.CONTROL.equals(hub) && "i2c0".equals(port)) c.setPromptText("imu (built in)");
+                c.valueProperty().addListener((o, a, b) -> onEdit());
+                c.getEditor().focusedProperty().addListener((o, was, is) -> { if (!is) c.setValue(c.getEditor().getText()); });
+                portBoxes.put(hub + "." + port, c);
+                Label num = new Label(HubPorts.portLabel(port));
+                num.setMinWidth(34);
+                num.setStyle("-fx-font-size: 11px; -fx-text-fill: #374151;");
+                HBox cell = new HBox(4, num, c);
+                cell.setAlignment(Pos.CENTER_LEFT);
+                grid.add(cell, col, top + n + 1);
+            }
+        }
+        VBox box = new VBox(4, heading(HubPorts.hubName(hub)), grid);
+        return box;
+    }
+
+    /** The port pickers as the profile's wiring; null when nothing is plugged in anywhere. */
+    private RobotProfile.Wiring readWiring() {
+        RobotProfile.Wiring w = new RobotProfile.Wiring();
+        portBoxes.forEach((key, c) -> {
+            String name = c.getValue() == null ? "" : c.getValue().trim();
+            if (name.isEmpty()) return;
+            String[] hp = key.split("\\.");
+            (HubPorts.CONTROL.equals(hp[0]) ? w.control : w.expansion).put(hp[1], name);
+        });
+        return w.control.isEmpty() && w.expansion.isEmpty() ? null : w;
+    }
+
+    private void fillWiring(RobotProfile p) {
+        portBoxes.forEach((key, c) -> {
+            String[] hp = key.split("\\.");
+            c.setValue(HubPorts.ports(p.wiring, hp[0]).get(hp[1]));
+        });
+    }
+
+    /** Each picker lists the robot's devices that fit that kind of port, then the TeamCode names the robot doesn't have yet. */
+    private void refreshPortChoices() {
+        Map<String, HubPorts.Kind> devices = HubPorts.devices(current);
+        List<String> fromCode = codeUses.keySet().stream().filter(n -> !devices.containsKey(n)).toList();
+        boolean was = loading;
+        loading = true;
+        try {
+            portBoxes.forEach((key, c) -> {
+                HubPorts.Kind kind = HubPorts.kindOf(key.substring(key.indexOf('.') + 1));
+                List<String> items = new ArrayList<>();
+                items.add("");
+                devices.forEach((n, k) -> { if (k == kind) items.add(n); });
+                items.addAll(fromCode);
+                if (!items.equals(c.getItems())) {
+                    String v = c.getValue();
+                    c.getItems().setAll(items);
+                    c.setValue(v);
+                }
+            });
+        } finally {
+            loading = was;
+        }
+    }
+
+    private void updateWiringFacts() {
+        List<String> unplugged = HubPorts.unplugged(current);
+        if (current.wiring == null) {
+            wiringFacts.setText("Not wired yet. Pick the device on each port, or type a sensor's name.");
+            wiringFacts.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        } else if (unplugged.isEmpty()) {
+            wiringFacts.setText("✓ Every motor, servo and Pinpoint on this robot has a port.");
+            wiringFacts.setStyle("-fx-font-size: 12px; -fx-text-fill: #15803d;");
+        } else {
+            wiringFacts.setText("Not plugged in yet: " + String.join(", ", unplugged));
+            wiringFacts.setStyle("-fx-font-size: 12px; -fx-text-fill: #b45309;");
+        }
+    }
+
     private Node diagramOnly() {
         Pane pane = new Pane(canvas);
         pane.setStyle("-fx-background-color: " + toHex(RobotDiagram.BACKGROUND) + ";");
@@ -411,7 +533,7 @@ public class WorkbenchApp extends Application {
                 setText(empty ? null : s);
                 setWrapText(true);
                 setPrefWidth(0);
-                setStyle(empty || s == null ? "" : s.startsWith("✓") ? "-fx-text-fill: #15803d;" : "-fx-text-fill: #b91c1c;");
+                setStyle(empty || s == null ? "" : s.startsWith("✓") ? "-fx-text-fill: #15803d;" : s.startsWith("•") ? "-fx-text-fill: #b45309;" : "-fx-text-fill: #b91c1c;");
             }
         });
         codeNames.setCellFactory(lv -> new ListCell<>() {
@@ -515,6 +637,7 @@ public class WorkbenchApp extends Application {
             mechanismRows.getChildren().clear();
             for (RobotProfile.Mechanism m : p.mechanisms) addRow(m);
             fillBallsForm(p);
+            fillWiring(p);
         } finally {
             loading = false;
         }
@@ -599,6 +722,8 @@ public class WorkbenchApp extends Application {
         refreshBallChoices();
         ballsGrid.setDisable(!ballsOn.isSelected());
         current.balls = readBalls();
+        refreshPortChoices();
+        current.wiring = readWiring();
         String volts = batteryField.getText().trim();
         try { current.batteryVolts = volts.isEmpty() ? null : Double.parseDouble(volts); }
         catch (NumberFormatException e) { current.batteryVolts = -1.0; }   // reported by the checks
@@ -606,7 +731,11 @@ public class WorkbenchApp extends Application {
         motorFacts.setText(motorFactsText(current.drivetrain.motorType,
                 tank ? current.drivetrain.wheelDiameterInOrDefault() : MotorInfo.WHEEL_DIAMETER_IN));
         List<String> found = ProfileLoader.validate(current);
-        problems.getItems().setAll(found.isEmpty() ? List.of("✓ Ready to save and simulate") : found.stream().map(s -> "✗ " + s).toList());
+        List<String> shown = new ArrayList<>(found.isEmpty() ? List.of("✓ Ready to save and simulate") : found.stream().map(s -> "✗ " + s).toList());
+        List<String> unplugged = HubPorts.unplugged(current);
+        if (!unplugged.isEmpty()) shown.add("• Not plugged into a hub port yet: " + String.join(", ", unplugged));
+        problems.getItems().setAll(shown);
+        updateWiringFacts();
         valid = found.isEmpty();
         updateCodeNames();
         updateStatus();

@@ -300,4 +300,57 @@ class ProfileLoaderTest {
             assertEquals(ProfileLoader.toJson(p), text, "in the layout the Workbench saves");
         }
     }
+
+    // ---- wiring (hub ports) ----
+
+    private static String wired(String control, String expansion) {
+        return VALID.substring(0, VALID.lastIndexOf('}')) + ", \"wiring\": { \"control\": { " + control
+                + " }, \"expansion\": { " + expansion + " } } }";
+    }
+
+    @Test
+    void wiringLoadsAndSaysWhereEachDeviceIs() {
+        RobotProfile p = parse(wired("\"motor0\": \"frontLeft\", \"servo2\": \"pusher\", \"i2c1\": \"odo\", \"i2c0\": \"imu\"",
+                "\"motor3\": \"launcher\", \"digital0\": \"touch\""));
+        assertEquals("CH M0", HubPorts.where(p, "frontLeft"));
+        assertEquals("CH S2", HubPorts.where(p, "pusher"));
+        assertEquals("CH I2C 1", HubPorts.where(p, "odo"));
+        assertEquals("EH M3", HubPorts.where(p, "launcher"));
+        assertNull(HubPorts.where(p, "windMill"));
+        assertEquals(java.util.List.of("frontRight", "backLeft", "backRight", "windMill"), HubPorts.unplugged(p));
+    }
+
+    @Test
+    void noWiringIsFineAndNothingIsUnplugged() {
+        RobotProfile p = parse(VALID);
+        assertNull(p.wiring);
+        assertTrue(HubPorts.unplugged(p).isEmpty());
+    }
+
+    @Test
+    void wiringRejectsUnknownPorts() {
+        String msg = String.join("\n", problemsWith(wired("\"motor4\": \"frontLeft\"", "")).problems());
+        assertTrue(msg.contains("wiring.control.motor4: no such port"), msg);
+    }
+
+    @Test
+    void wiringRejectsTheWrongKindOfPort() {
+        String msg = String.join("\n", problemsWith(wired("\"servo0\": \"launcher\", \"motor1\": \"odo\"", "")).problems());
+        assertTrue(msg.contains("\"launcher\" needs a motor port, not servo"), msg);
+        assertTrue(msg.contains("\"odo\" needs an i2c port, not motor"), msg);
+    }
+
+    @Test
+    void wiringRejectsADeviceOnTwoPorts() {
+        String msg = String.join("\n", problemsWith(wired("\"motor0\": \"frontLeft\"", "\"motor0\": \"frontLeft\"")).problems());
+        assertTrue(msg.contains("already plugged into Control Hub M0"), msg);
+    }
+
+    @Test
+    void wiringSurvivesSaveAndLoad() {
+        RobotProfile p = parse(wired("\"motor0\": \"frontLeft\"", "\"servo5\": \"windMill\""));
+        RobotProfile back = parse(ProfileLoader.toJson(p));
+        assertEquals("frontLeft", back.wiring.control.get("motor0"));
+        assertEquals("windMill", back.wiring.expansion.get("servo5"));
+    }
 }
