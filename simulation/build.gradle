@@ -98,7 +98,11 @@ dependencies {
         implementation "org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform"
     }
     // Upstream ships its libraries as jars. Use them as-is so we match upstream exactly.
-    implementation fileTree(dir: "$vr/lib", include: '*.jar', exclude: '*-sources.jar')
+    // Except Jamepad (real gamepads): upstream's 2019 jar has no Apple Silicon library; 2.30 has the same API.
+    implementation fileTree(dir: "$vr/lib", include: '*.jar', exclude: ['*-sources.jar', 'Jamepad.jar'])
+    implementation 'com.badlogicgames.jamepad:jamepad:2.30.0.0'
+    // The old Jamepad jar also carried gdx-jnigen 1.9.9, which upstream's AprilTag code imports.
+    implementation('com.badlogicgames.gdx:gdx-jnigen:1.9.9') { transitive = false }
     // FTC Dashboard and Panels (unpacked by unpackDashboards; see src/dashboard-compat)
     dashboardLibs("com.acmerobotics.dashboard:dashboard:$dashboardVersion") { transitive = false }  // web page only
     dashboardLibs "com.bylazar:fullpanels:$panelsVersion"
@@ -169,6 +173,8 @@ tasks.named('run') {
     dependsOn 'unpackDashboards'
     systemProperty 'lab.dashboards.assets', dashboardsDir.get().dir('assets').asFile.absolutePath
     ['lab.dashboards', 'lab.dashboards.log'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
+    // Gamepads: on-screen by default. -Plab.gamepad=real drives with plugged-in or Bluetooth controllers.
+    systemProperty 'lab.gamepad', findProperty('lab.gamepad') ?: 'virtual'
     // Optional: -Plab.autoInit="OpMode name" picks that OpMode and presses INIT (CI smoke tests use this).
     if (findProperty('lab.autoInit')) systemProperty 'lab.autoInit', findProperty('lab.autoInit')
     // Optional, with lab.autoInit: -Plab.autoStart=2 presses START 2 seconds after INIT.

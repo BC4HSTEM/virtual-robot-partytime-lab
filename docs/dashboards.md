@@ -35,11 +35,27 @@ Partytime lab: dashboards
 ## What doesn't (yet)
 
 - **Camera streams**: the simulator has no camera.
-- **Gamepads from the browser or a plugged-in controller**: drive with the on-screen gamepad in the simulator window. virtual_robot picks one or the other when it is built (`USE_VIRTUAL_GAMEPAD` in its `Config.java`), and it is set to the on-screen one.
+- **Gamepads from the browser**: drive with the on-screen gamepad or a real controller (below).
 - **Battery voltage**: the simulator has no battery; FTC Dashboard leaves it blank.
 - **Stopping during INIT**: the simulator can only stop an OpMode after START.
 - **Hardware configurations** (FTC Dashboard's config editor): robots are described by
   [robot profiles](robot-profiles.md) instead.
+
+## Real gamepads
+
+The simulator can read the same controllers the Driver Hub uses (Logitech F310, Xbox,
+PlayStation), plugged in by USB or paired by Bluetooth.
+
+1. Connect the controller(s) before starting.
+2. Run **Simulate Robot (real gamepads)**, or `./gradlew :Simulation:run -Plab.gamepad=real`.
+   Put `lab.gamepad=real` in `gradle.properties` to make it your default.
+3. Press **Start+A** on a controller to make it gamepad1, **Start+B** for gamepad2, just like
+   on the Driver Hub. The GamePad1 and GamePad2 boxes on the right tick when they are assigned.
+4. Rumble works if the controller has it.
+
+The on-screen gamepad is hidden in this mode; the simulator uses one or the other. Logitech F310:
+set the switch on the back to **X**. If nothing happens on a Mac, check
+System Settings > Privacy & Security > Input Monitoring.
 
 ## Good to know
 
