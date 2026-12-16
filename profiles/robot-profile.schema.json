@@ -68,6 +68,15 @@
         "launchHeightIn": { "type": "number", "minimum": 0, "maximum": 48, "default": 12 }
       }
     },
+    "wiring": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional: which hub port each device is plugged into, like the Driver Hub configuration. The Workbench draws it and checks it",
+      "properties": {
+        "control": { "$ref": "#/$defs/hubPorts", "description": "Control Hub. I2C bus 0 is its built-in IMU (\"imu\")" },
+        "expansion": { "$ref": "#/$defs/hubPorts", "description": "Expansion Hub" }
+      }
+    },
     "batteryVolts": { "type": "number", "minimum": 9, "maximum": 14.5, "default": 12.5, "description": "Battery voltage for the simulator: fresh about 13, tired 12 or less. Lower means a lower top speed" },
     "mechanisms": {
       "type": "array",
@@ -121,6 +130,14 @@
     }
   },
   "$defs": {
+    "hubPorts": {
+      "type": "object",
+      "description": "Port -> hardware name. Motors, flywheels, turrets on motor0-3; servos, CR servos, Blinkin on servo0-5; Pinpoint and other I2C sensors on i2c0-3. Leave out ports with nothing plugged in",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(motor[0-3]|servo[0-5]|i2c[0-3]|digital[0-7]|analog[0-3])$": { "type": "string", "minLength": 1 }
+      }
+    },
     "side": { "enum": ["front", "back", "left", "right"], "default": "front" },
     "motorType": {
       "enum": ["Neverest40", "Neverest20", "NeverestOrbital20", "Neverest60", "Gobilda192", "Gobilda137", "RevUltraPlanetaryOneToOne"],

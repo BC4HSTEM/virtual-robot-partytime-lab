@@ -200,6 +200,7 @@ public final class ProfileLoader {
             }
         }
         if (p.balls != null) checkBalls(p, problems);
+        HubPorts.check(p, problems);
         return problems;
     }
 

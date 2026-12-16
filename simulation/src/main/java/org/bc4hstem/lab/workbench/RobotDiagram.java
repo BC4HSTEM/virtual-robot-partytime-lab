@@ -6,6 +6,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
+import org.bc4hstem.lab.profile.HubPorts;
 import org.bc4hstem.lab.profile.RobotProfile;
 
 import java.util.Map;
@@ -99,7 +100,8 @@ final class RobotDiagram {
             g.setFill(hl ? HIGHLIGHT : INK);
             g.setFont(Font.font("System", FontWeight.BOLD, 12));
             g.setTextBaseline(VPos.TOP);
-            g.fillText("Pinpoint \"" + nz(p.localizer.name) + "\"", cx, cy + s / 2 + 4);
+            String port = HubPorts.where(p, p.localizer.name);
+            g.fillText("Pinpoint \"" + nz(p.localizer.name) + "\"" + (port == null ? "" : "  ·  " + port), cx, cy + s / 2 + 4);
         }
 
         if (p.localizer != null && "driveEncoders".equals(p.localizer.type)) {
@@ -177,10 +179,25 @@ final class RobotDiagram {
                 g.setFill(MUTED);
                 g.setFont(Font.font("System", 11));
                 g.fillText(describe(m), mx + 40, my + 24);
+                portBadge(g, HubPorts.where(p, m.name), mx + mechPanel - 26, my + 6);
                 my += 52;
             }
         }
         g.setTextAlign(TextAlignment.CENTER);
+    }
+
+    /** A small "CH M0" tag, right-aligned at (right, y). Nothing if the device has no port. */
+    private static void portBadge(GraphicsContext g, String port, double right, double y) {
+        if (port == null) return;
+        g.setFont(Font.font("System", FontWeight.BOLD, 10));
+        double tw = port.length() * 6.2 + 8;
+        boolean control = port.startsWith("CH");
+        g.setFill(control ? Color.web("#1d4ed8") : Color.web("#7c3aed"));
+        g.fillRoundRect(right - tw, y - 1, tw, 15, 6, 6);
+        g.setFill(Color.WHITE);
+        g.setTextAlign(TextAlignment.CENTER);
+        g.fillText(port, right - tw / 2, y + 1);
+        g.setTextAlign(TextAlignment.LEFT);
     }
 
     /** @param backslash mecanum roller direction, or null for a plain (tank) wheel with tread lines */
@@ -219,7 +236,8 @@ final class RobotDiagram {
         g.fillText(name == null || name.isBlank() ? "(no name)" : "\"" + name + "\"", lx, y + h / 2 - 8);
         g.setFill(MUTED);
         g.setFont(Font.font("System", 11));
-        g.fillText(key, lx, y + h / 2 + 9);
+        String port = HubPorts.where(p, name);
+        g.fillText(port == null ? key : key + "  ·  " + port, lx, y + h / 2 + 9);
         g.setTextAlign(TextAlignment.CENTER);
     }
 
