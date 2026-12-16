@@ -33,6 +33,11 @@ public final class RobotProfile {
     public Balls balls;
     /** Optional: which hub port each device is plugged into, like the Driver Hub configuration. */
     public Wiring wiring;
+    /**
+     * Optional: devices plugged into the hubs that the simulator doesn't model (the IMU, color and distance
+     * sensors, touch sensors, extra motors). The Driver Hub configuration needs each one's type.
+     */
+    public List<OtherDevice> otherDevices;
 
     public static final double DEFAULT_BATTERY_VOLTS = 12.5;
 
@@ -48,6 +53,21 @@ public final class RobotProfile {
     public static final class Wiring {
         public Map<String, String> control = new LinkedHashMap<>();
         public Map<String, String> expansion = new LinkedHashMap<>();
+    }
+
+    /** A device on a hub port that the simulator doesn't model. */
+    public static final class OtherDevice {
+        /** Hardware name, e.g. "imu" or "color_sensor". */
+        public String name;
+        /** Driver Hub device type (its XML tag), e.g. "RevColorSensorV3". See {@code HubPorts.OTHER_TYPES}. */
+        public String type;
+
+        public OtherDevice() {}
+
+        public OtherDevice(String name, String type) {
+            this.name = name;
+            this.type = type;
+        }
     }
 
     public static final class Drivetrain {

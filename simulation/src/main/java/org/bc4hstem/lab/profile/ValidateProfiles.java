@@ -12,7 +12,11 @@ public final class ValidateProfiles {
 
     public static void main(String[] args) throws IOException {
         Path dir = Path.of(args.length > 0 ? args[0] : "robot-profiles");
-        boolean format = args.length > 1 && args[1].equals("--format");
+        boolean format = List.of(args).contains("--format");
+        // Where the Driver Hub configurations go: TeamCode/src/main/res/xml in a season repo (none in the bare lab).
+        Path configDir = List.of(args).stream().filter(a -> a.startsWith("--config-dir=")).findFirst()
+                .map(a -> Path.of(a.substring("--config-dir=".length()))).orElse(null);
+        java.util.Set<String> wanted = new java.util.HashSet<>();
         if (!Files.isDirectory(dir)) {
             System.out.println("No robot profiles folder at " + dir + ". Nothing to check.");
             return;
@@ -35,9 +39,42 @@ public final class ValidateProfiles {
                 } else {
                     System.out.println("✓ " + f.getFileName() + " (" + p.name + ")");
                 }
+                if (configDir != null && p.wiring != null && f.getFileName().toString().equals(expected)) {
+                    String file = DriverHubConfig.resourceName(p.id) + ".xml";
+                    wanted.add(file);
+                    Path x = configDir.resolve(file);
+                    String xml = DriverHubConfig.toXml(p);
+                    boolean same = Files.isRegularFile(x) && Files.readString(x).equals(xml);
+                    if (same) {
+                        System.out.println("  ✓ Driver Hub configuration " + file + " matches");
+                    } else if (format) {
+                        Files.createDirectories(configDir);
+                        Files.writeString(x, xml);
+                        System.out.println("  ✓ Driver Hub configuration " + file + " written");
+                    } else {
+                        bad++;
+                        System.out.println("  ✗ Driver Hub configuration " + file + (Files.isRegularFile(x) ? " doesn't match" : " is missing")
+                                + " the profile's hub ports. Save the robot in the Robot Workbench, or run ./gradlew :Simulation:formatProfiles, and commit both files.");
+                    }
+                }
             } catch (ProfileException e) {
                 bad++;
                 System.out.println("✗ " + e.getMessage());
+            }
+        }
+        // Generated configurations whose profile is gone or has no wiring any more.
+        if (configDir != null && Files.isDirectory(configDir)) {
+            List<Path> xmls;
+            try (Stream<Path> s = Files.list(configDir)) { xmls = s.filter(x -> x.toString().endsWith(".xml")).sorted().toList(); }
+            for (Path x : xmls) {
+                if (wanted.contains(x.getFileName().toString()) || !Files.readString(x).contains(DriverHubConfig.MARKER)) continue;
+                if (format) {
+                    Files.delete(x);
+                    System.out.println("  ✓ removed " + x.getFileName() + " (no robot profile with hub ports)");
+                } else {
+                    bad++;
+                    System.out.println("✗ " + x.getFileName() + ": made from a robot profile that is gone or has no hub ports. Run ./gradlew :Simulation:formatProfiles to remove it.");
+                }
             }
         }
         // The season's field file, next to the profiles folder: field/field.json

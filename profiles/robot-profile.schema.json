@@ -77,6 +77,19 @@
         "expansion": { "$ref": "#/$defs/hubPorts", "description": "Expansion Hub" }
       }
     },
+    "otherDevices": {
+      "type": "array",
+      "description": "Devices on a hub port that the simulator doesn't model; the Driver Hub configuration needs each one's type",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "Hardware name, e.g. imu or color_sensor" },
+          "type": { "enum": ["ControlHubImuBHI260AP", "LynxEmbeddedIMU", "RevColorSensorV3", "REV_VL53L0X_RANGE_SENSOR", "SparkFunOTOS", "RevExternalImu", "RevTouchSensor", "DigitalDevice", "AnalogInput", "goBILDA5202SeriesMotor", "Motor", "Servo", "ContinuousRotationServo"], "description": "Driver Hub device type" }
+        }
+      }
+    },
     "batteryVolts": { "type": "number", "minimum": 9, "maximum": 14.5, "default": 12.5, "description": "Battery voltage for the simulator: fresh about 13, tired 12 or less. Lower means a lower top speed" },
     "mechanisms": {
       "type": "array",
