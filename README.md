@@ -10,9 +10,10 @@ Each season repo (`bc4hstem-<YYYY>-<YYYY>-<game>`) includes this lab, so student
 1. Clone with submodules: `git clone --recurse-submodules https://github.com/BC4HSTEM/virtual-robot-partytime-lab.git`. In SourceTree, submodules are included automatically.
 2. Open the folder in **Android Studio** and let Gradle sync finish. The first sync downloads JDK 25 and JavaFX automatically.
 3. Pick **Simulate Robot** in the run menu, then click ▶ (run) or 🐞 (debug). Pick **Robot Workbench** to edit a robot.
+   To drive with real controllers (USB or Bluetooth: Logitech F310, Xbox, PlayStation), pick **Simulate Robot (real gamepads)** instead, then press **Start+A** on a controller for gamepad1 and **Start+B** for gamepad2. The GamePad1/GamePad2 boxes tick when they are assigned. Details in [Dashboards](docs/dashboards.md#real-gamepads).
 4. While it runs, open **FTC Dashboard** at http://localhost:8080/dash and **Panels** at http://localhost:8001.
 
-From a terminal: `./gradlew :Simulation:run`
+From a terminal: `./gradlew :Simulation:run` (real controllers: `./gradlew :Simulation:run -Plab.gamepad=real`)
 
 > Student setup, SourceTree and branching guides live in each season repo's `docs/` folder. The Workbench is in [Robot profiles](docs/robot-profiles.md).
 
