@@ -441,4 +441,53 @@ class ProfileLoaderTest {
         assertTrue(notes.contains("skipped palmcam (Webcam, not on a hub port)"), notes.toString());
         assertTrue(notes.contains("\"odo\" is on this robot but not in the file"), notes.toString());
     }
+
+    // ---- a second Expansion Hub ----
+
+    private static String twoExpansionHubs() {
+        return VALID.substring(0, VALID.lastIndexOf('}')) + ", \"wiring\": { \"control\": { \"motor0\": \"frontLeft\" }, "
+                + "\"expansion\": { \"motor0\": \"launcher\" }, \"expansion2\": { \"motor0\": \"frontRight\", \"servo4\": \"pusher\" } } }";
+    }
+
+    @Test
+    void aSecondExpansionHubIsWiredDrawnAndWritten() {
+        RobotProfile p = parse(twoExpansionHubs());
+        assertEquals("EH2 S4", HubPorts.where(p, "pusher"));
+        String xml = DriverHubConfig.toXml(p);
+        assertTrue(xml.contains("<LynxModule name=\"Expansion Hub 3\" port=\"3\">\n            <goBILDA5202SeriesMotor name=\"frontRight\" port=\"0\" />\n            <Servo name=\"pusher\" port=\"4\" />"), xml);
+        RobotProfile back = parse(VALID);
+        DriverHubConfig.apply(DriverHubConfig.read(xml), back);
+        assertEquals(ProfileLoader.toJson(p), ProfileLoader.toJson(back));
+    }
+
+    @Test
+    void aDeviceOnBothExpansionHubsIsCaught() {
+        String json = twoExpansionHubs().replace("\"motor0\": \"frontRight\"", "\"motor0\": \"launcher\"");
+        String msg = String.join("\n", problemsWith(json).problems());
+        assertTrue(msg.contains("\"launcher\" is already plugged into Expansion Hub M0"), msg);
+    }
+
+    @Test
+    void oneExpansionHubSavesWithoutAnEmptySecondOne() {
+        RobotProfile p = parse(wired("\"motor0\": \"frontLeft\"", ""));
+        assertFalse(ProfileLoader.toJson(p).contains("expansion2"));
+    }
+
+    @Test
+    void readingAFileOrdersExpansionHubsByAddress() {
+        String xml = """
+                <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+                <Robot type="FirstInspires-FTC">
+                    <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
+                        <LynxModule name="Arm Hub" port="5"><Servo name="pusher" port="1" /></LynxModule>
+                        <LynxModule name="Control Hub" port="173"><goBILDA5202SeriesMotor name="frontLeft" port="0" /></LynxModule>
+                        <LynxModule name="Drive Hub" port="2"><goBILDA5202SeriesMotor name="launcher" port="2" /></LynxModule>
+                        <LynxModule name="Spare" port="9"><Servo name="spare" port="0" /></LynxModule>
+                    </LynxUsbDevice>
+                </Robot>""";
+        DriverHubConfig.Read r = DriverHubConfig.read(xml);
+        assertEquals("launcher", r.wiring().expansion.get("motor2"));
+        assertEquals("pusher", r.wiring().expansion2.get("servo1"));
+        assertTrue(r.skipped().stream().anyMatch(s -> s.contains("\"Spare\"")), r.skipped().toString());
+    }
 }

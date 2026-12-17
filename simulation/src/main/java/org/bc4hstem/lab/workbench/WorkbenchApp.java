@@ -124,6 +124,7 @@ public class WorkbenchApp extends Application {
     private final Map<String, String> otherTypes = new LinkedHashMap<>();
     private final VBox otherRows = new VBox(4);
     private final Label where = new Label();
+    private final javafx.scene.control.CheckBox secondHub = new javafx.scene.control.CheckBox("This robot has a second Expansion Hub");
     private final ScrollPane hubsScroll = new ScrollPane();
     private List<String> otherShown = List.of();
     /** TeamCode/src/main/res/xml: where Save writes the Driver Hub configuration (null in the bare lab). */
@@ -436,7 +437,7 @@ public class WorkbenchApp extends Application {
         Label otherHelp = new Label("Devices on a port that the simulator doesn't model. The Driver Hub needs each one's type.");
         otherHelp.setWrapText(true);
         otherHelp.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 11px;");
-        VBox box = new VBox(6, help, top, wiringFacts, hubGrid(HubPorts.CONTROL), hubGrid(HubPorts.EXPANSION),
+        VBox box = new VBox(6, help, top, wiringFacts, hubGrid(HubPorts.CONTROL), hubGrid(HubPorts.EXPANSION), hubGrid(HubPorts.EXPANSION2),
                 heading("Other devices"), otherHelp, otherRows);
         box.setPadding(new Insets(8, 12, 10, 12));
         box.setStyle("-fx-background-color: white;");
@@ -476,8 +477,17 @@ public class WorkbenchApp extends Application {
                 grid.add(cell, col, top + n + 1);
             }
         }
-        VBox box = new VBox(4, heading(HubPorts.hubName(hub)), grid);
-        return box;
+        if (HubPorts.EXPANSION2.equals(hub)) {
+            // Most robots have one Expansion Hub: keep the second one folded away until it's asked for.
+            grid.visibleProperty().bind(secondHub.selectedProperty());
+            grid.managedProperty().bind(secondHub.selectedProperty());
+            secondHub.selectedProperty().addListener((o, was, is) -> {
+                if (!is && !loading) portBoxes.forEach((k, c) -> { if (k.startsWith(HubPorts.EXPANSION2 + ".")) c.setValue(null); });
+            });
+            Label note = small("Set its address to 3 with the REV Hardware Client, so it doesn't clash with the first (address 2).");
+            return new VBox(4, heading(HubPorts.hubName(hub)), secondHub, note, grid);
+        }
+        return new VBox(4, heading(HubPorts.hubName(hub)), grid);
     }
 
     private String driverHubConfigPath() {
@@ -585,12 +595,14 @@ public class WorkbenchApp extends Application {
             String name = c.getValue() == null ? "" : c.getValue().trim();
             if (name.isEmpty()) return;
             String[] hp = key.split("\\.");
-            (HubPorts.CONTROL.equals(hp[0]) ? w.control : w.expansion).put(hp[1], name);
+            HubPorts.portsToFill(w, hp[0]).put(hp[1], name);
         });
-        return w.control.isEmpty() && w.expansion.isEmpty() ? null : w;
+        HubPorts.tidy(w);
+        return HubPorts.isEmpty(w) ? null : w;
     }
 
     private void fillWiring(RobotProfile p) {
+        secondHub.setSelected(!HubPorts.ports(p.wiring, HubPorts.EXPANSION2).isEmpty());
         otherTypes.clear();
         if (p.otherDevices != null) p.otherDevices.forEach(d -> { if (d != null && d.name != null) otherTypes.put(d.name, d.type); });
         otherShown = null;

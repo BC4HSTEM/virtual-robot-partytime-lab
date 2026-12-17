@@ -18,7 +18,9 @@ import java.util.Set;
 public final class HubPorts {
     public static final String CONTROL = "control";
     public static final String EXPANSION = "expansion";
-    public static final List<String> HUBS = List.of(CONTROL, EXPANSION);
+    /** A second Expansion Hub, set to RS-485 address 3 with the REV Hardware Client. */
+    public static final String EXPANSION2 = "expansion2";
+    public static final List<String> HUBS = List.of(CONTROL, EXPANSION, EXPANSION2);
 
     /** A kind of port: its key prefix in the profile, how many there are, and a short label. */
     public enum Kind {
@@ -77,12 +79,20 @@ public final class HubPorts {
 
     /** "Control Hub" or "Expansion Hub". */
     public static String hubName(String hub) {
-        return CONTROL.equals(hub) ? "Control Hub" : "Expansion Hub";
+        return switch (hub) {
+            case CONTROL -> "Control Hub";
+            case EXPANSION2 -> "Second Expansion Hub";
+            default -> "Expansion Hub";
+        };
     }
 
     /** "CH" or "EH". */
     public static String hubShort(String hub) {
-        return CONTROL.equals(hub) ? "CH" : "EH";
+        return switch (hub) {
+            case CONTROL -> "CH";
+            case EXPANSION2 -> "EH2";
+            default -> "EH";
+        };
     }
 
     /** The kind of a port key ("servo3" -> SERVO), or null if there is no such port. */
@@ -111,8 +121,33 @@ public final class HubPorts {
     /** The port map of one hub, never null. */
     public static Map<String, String> ports(RobotProfile.Wiring w, String hub) {
         if (w == null) return Map.of();
-        Map<String, String> m = CONTROL.equals(hub) ? w.control : w.expansion;
+        Map<String, String> m = switch (hub) {
+            case CONTROL -> w.control;
+            case EXPANSION2 -> w.expansion2;
+            default -> w.expansion;
+        };
         return m == null ? Map.of() : m;
+    }
+
+    /** The port map of one hub, created if missing, for filling in. */
+    public static Map<String, String> portsToFill(RobotProfile.Wiring w, String hub) {
+        switch (hub) {
+            case CONTROL -> { if (w.control == null) w.control = new LinkedHashMap<>(); return w.control; }
+            case EXPANSION2 -> { if (w.expansion2 == null) w.expansion2 = new LinkedHashMap<>(); return w.expansion2; }
+            default -> { if (w.expansion == null) w.expansion = new LinkedHashMap<>(); return w.expansion; }
+        }
+    }
+
+    /** True when no hub has anything plugged in. */
+    public static boolean isEmpty(RobotProfile.Wiring w) {
+        if (w == null) return true;
+        for (String hub : HUBS) if (!ports(w, hub).isEmpty()) return false;
+        return true;
+    }
+
+    /** Leaves out the second Expansion Hub when nothing is on it, so one-hub robots save as before. */
+    public static void tidy(RobotProfile.Wiring w) {
+        if (w != null && w.expansion2 != null && w.expansion2.isEmpty()) w.expansion2 = null;
     }
 
     /**

@@ -49,10 +49,13 @@ public final class RobotProfile {
      * Which port on the Control Hub and the Expansion Hub each device is plugged into. Port -> hardware name,
      * e.g. "motor0": "frontLeft", "servo2": "pusher", "i2c1": "odo". Ports: motor0-3, servo0-5, i2c0-3,
      * digital0-7, analog0-3. Leave a port out if nothing is plugged into it. See {@code HubPorts}.
+     * {@code expansion2} is a second Expansion Hub; leave it out if the robot has only one.
      */
     public static final class Wiring {
         public Map<String, String> control = new LinkedHashMap<>();
         public Map<String, String> expansion = new LinkedHashMap<>();
+        /** A second Expansion Hub (RS-485 address 3), for robots that need more than 8 motors or 12 servos. Optional. */
+        public Map<String, String> expansion2;
     }
 
     /** A device on a hub port that the simulator doesn't model. */
