@@ -21,3 +21,10 @@ From a terminal: `./gradlew :Simulation:run` (real controllers: `./gradlew :Simu
 - [Mechanisms: flywheel, servos and game pieces in the simulator](docs/mechanisms.md)
 - [Dashboards: FTC Dashboard and Panels in the simulator](docs/dashboards.md)
 - [The PARTY engineering design process](docs/PARTY.md)
+
+## License
+
+Our own code and docs here are under the [Zero-Clause BSD license](LICENSE) (0BSD): use, copy, change and share them for any purpose, with no conditions. Two things keep their own terms:
+
+- `third_party/virtual_robot` is a fork of another project and keeps that project's terms.
+- `simulation/src/dashboard-compat/java/android/util/Log.java` comes from the Android Open Source Project and stays under the Apache License 2.0 named in its header.
