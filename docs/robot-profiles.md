@@ -111,7 +111,7 @@ A tank (two-wheel differential) robot has two drive motors, `left` and `right`:
 | `balls` | Optional: how game pieces move through the robot (intake, feeder, gate, launcher, and the turret that aims it). See [Mechanisms: game pieces](mechanisms.md#game-pieces) |
 | `otherDevices` | Optional: `[{ "name": "imu", "type": "ControlHubImuBHI260AP" }]`, devices on hub ports that aren't simulated. See [Hubs and ports](#hubs-and-ports) |
 | `wiring` | Optional: hub ports, `{ "control": { "motor0": "frontLeft", ... }, "expansion": { ... } }`. See [Hubs and ports](#hubs-and-ports) |
-| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)), or `turret` (needs `motorType`, optional `turret` block: `gearRatio`, `minAngleDeg`, `maxAngleDeg`, `offsetXIn`, `offsetYIn`, `startAngleDeg`, see [Mechanisms](mechanisms.md#turret)) |
+| `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)), `turret` (needs `motorType`, optional `turret` block: `gearRatio`, `minAngleDeg`, `maxAngleDeg`, `offsetXIn`, `offsetYIn`, `startAngleDeg`, see [Mechanisms](mechanisms.md#turret)), or `camera` for a USB webcam (optional `camera` block, see [Mechanisms](mechanisms.md#camera)) |
 
 Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
 `RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
@@ -133,6 +133,8 @@ its code. When a wire comes loose or a hub is swapped, the team can see where ev
   Expansion Hubs ship as address 2, and two hubs with the same address can't share the bus).
 - Both hubs have the same ports: `motor0`-`motor3`, `servo0`-`servo5`, `i2c0`-`i2c3`, `digital0`-`digital7`,
   `analog0`-`analog3`. The Control Hub's built-in IMU is on I2C bus 0, usually named `imu`.
+- A **webcam** has no hub port: it plugs into the Control Hub's USB port. Give its camera mechanism the
+  webcam's `serialNumber` (from the Driver Hub) and the generated configuration file lists it too.
 
 ```json
 "wiring": {
@@ -200,6 +202,7 @@ doesn't use ports, so TeamCode still finds devices by name.
 | Game pieces | on the field, intake, feeder, gate, launch and flight. See [Mechanisms](mechanisms.md#game-pieces) |
 | LEDs (REV Blinkin) | a ring on the robot: the pattern the code sets, or the Blinkin's idle pattern. See [Mechanisms](mechanisms.md#leds-rev-blinkin) |
 | Turret | turns with its motor through its gearing, encoder counts like the robot's, stalls at its hard stops, drawn on the robot and aims the launcher. See [Mechanisms](mechanisms.md#turret) |
+| Camera (USB webcam) | the hardware name works (`hardwareMap.get(WebcamName.class, ...)`) and the mount is checked. It doesn't see AprilTags yet. See [Mechanisms](mechanisms.md#camera) |
 | HIVES and scoring | from `field/field.json`: HIVES you can shoot into and TIP, a match clock and the score. See [Mechanisms](mechanisms.md#hives-and-scoring) |
 | Other mechanisms | generic: motors have encoders and velocity control, CR servos spin |
 

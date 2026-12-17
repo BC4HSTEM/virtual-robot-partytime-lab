@@ -33,7 +33,7 @@ public final class ProfileLoader {
     public static final List<String> TANK_WHEELS = List.of("left", "right");
     public static final List<String> DRIVETRAINS = List.of("mecanum", "tank");
     public static final List<String> LOCALIZERS = List.of("pinpoint", "driveEncoders", "none");
-    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo", "led", "turret");
+    public static final Set<String> MECHANISMS = Set.of("motor", "flywheel", "servo", "crservo", "led", "turret", "camera");
 
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9-]*");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -194,6 +194,8 @@ public final class ProfileLoader {
                 if ("flywheel".equals(m.type)) checkFlywheel(at, m, problems);
                 if ("led".equals(m.type)) checkLed(at, m.led, problems);
                 if ("turret".equals(m.type)) checkTurret(at, m.turret, problems);
+                if ("camera".equals(m.type)) checkCamera(p, at, m.camera, problems);
+                else if (m.camera != null) problems.add(at + ".camera: only for type camera");
                 if (m.maxDegreesPerSecond != null && m.maxDegreesPerSecond <= 0) problems.add(at + ".maxDegreesPerSecond: must be positive");
                 if (m.rangeDegrees != null && !(m.rangeDegrees > 0 && m.rangeDegrees <= 3600)) problems.add(at + ".rangeDegrees: degrees between position 0 and 1, e.g. 270");
                 if (m.secondsPer60Degrees != null && !(m.secondsPer60Degrees > 0 && m.secondsPer60Degrees <= 5)) problems.add(at + ".secondsPer60Degrees: from the servo's spec sheet, e.g. 0.14");
@@ -288,6 +290,23 @@ public final class ProfileLoader {
         double half = 9;   // the simulator robot is 18 in square
         if (!(Math.abs(t.offsetXIn) <= half)) problems.add(at + ".turret.offsetXIn: inches forward of the robot's center, between -" + (int) half + " and " + (int) half);
         if (!(Math.abs(t.offsetYIn) <= half)) problems.add(at + ".turret.offsetYIn: inches left of the robot's center, between -" + (int) half + " and " + (int) half);
+    }
+
+    private static void checkCamera(RobotProfile p, String at, RobotProfile.Camera c, List<String> problems) {
+        if (c == null) return;   // defaults
+        double half = 9;   // the simulator robot is 18 in square
+        if (!(Math.abs(c.offsetXIn) <= half)) problems.add(at + ".camera.offsetXIn: inches forward of the robot's center (or the turret's pivot), between -9 and 9");
+        if (!(Math.abs(c.offsetYIn) <= half)) problems.add(at + ".camera.offsetYIn: inches left of the robot's center (or the turret's pivot), between -9 and 9");
+        if (!(c.heightIn >= 0 && c.heightIn <= 18)) problems.add(at + ".camera.heightIn: lens height above the floor, between 0 and 18 inches");
+        if (!(c.headingDeg >= -180 && c.headingDeg <= 180)) problems.add(at + ".camera.headingDeg: which way it looks, between -180 and 180 degrees (0 = ahead, 90 = left)");
+        if (!(c.pitchDeg >= -90 && c.pitchDeg <= 90)) problems.add(at + ".camera.pitchDeg: tilt, between -90 (straight down) and 90 (straight up)");
+        if (!(c.fovDeg > 0 && c.fovDeg <= 180)) problems.add(at + ".camera.fovDeg: horizontal field of view from the spec sheet, e.g. 60 for a Logitech C270");
+        if (!(c.widthPx >= 160 && c.widthPx <= 1920)) problems.add(at + ".camera.widthPx: image width, between 160 and 1920 pixels (e.g. 640)");
+        if (!(c.heightPx >= 120 && c.heightPx <= 1080)) problems.add(at + ".camera.heightPx: image height, between 120 and 1080 pixels (e.g. 480)");
+        if (c.serialNumber != null && !c.serialNumber.matches("[A-Za-z0-9_-]+")) {
+            problems.add(at + ".camera.serialNumber: copy it from the Driver Hub configuration (letters and numbers, e.g. 984806E0), or leave it out");
+        }
+        if (c.turret != null) mechanismOfType(p, at + ".camera.turret", c.turret, Set.of("turret"), problems);
     }
 
     private static boolean knownMotor(String name) {

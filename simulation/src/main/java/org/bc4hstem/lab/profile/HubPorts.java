@@ -207,6 +207,15 @@ public final class HubPorts {
         return out;
     }
 
+    /** Hardware names of the profile's cameras (USB webcams: they have no hub port). */
+    public static Set<String> cameras(RobotProfile p) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        if (p.mechanisms != null) {
+            for (RobotProfile.Mechanism m : p.mechanisms) if (m != null && "camera".equals(m.type) && m.name != null) out.add(m.name);
+        }
+        return out;
+    }
+
     /** Adds every wiring mistake to {@code problems}: unknown ports, wrong kind of port, a name on two ports. */
     static void check(RobotProfile p, List<String> problems) {
         Map<String, Kind> simulated = devices(p);
@@ -242,7 +251,9 @@ public final class HubPorts {
                 String before = seen.putIfAbsent(name, here);
                 if (before != null) problems.add(at + ": \"" + name + "\" is already plugged into " + before + ". A device has one port");
                 Kind needs = devices.get(name);
-                if (needs == null && !others.contains(name)) {
+                if (needs == null && cameras(p).contains(name)) {
+                    problems.add(at + ": \"" + name + "\" is a camera. Webcams plug into the Control Hub's USB port, not a hub port: take it off " + here);
+                } else if (needs == null && !others.contains(name)) {
                     problems.add(at + ": what is \"" + name + "\"? Add it to otherDevices with its type (Workbench: Other devices), so the Driver Hub configuration can list it");
                 }
                 if (needs != null && needs != kind) {

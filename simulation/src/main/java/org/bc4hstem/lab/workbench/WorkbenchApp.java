@@ -1019,12 +1019,16 @@ public class WorkbenchApp extends Application {
                 turretStart = new TextField(), turretX = new TextField(), turretY = new TextField();
         final Label turretFacts = new Label();
         final VBox turretBox;
+        final TextField camModel = new TextField(), camSerial = new TextField(), camTurret = new TextField(),
+                camX = new TextField(), camY = new TextField(), camHeight = new TextField(), camHeading = new TextField(),
+                camPitch = new TextField(), camFov = new TextField(), camW = new TextField(), camH = new TextField();
+        final GridPane cameraBox = new GridPane();
         final RobotProfile.Mechanism original;
         final VBox box;
 
         MechanismRow(RobotProfile.Mechanism m) {
             original = m;
-            type.getItems().setAll("motor", "flywheel", "servo", "crservo", "led", "turret");
+            type.getItems().setAll("motor", "flywheel", "servo", "crservo", "led", "turret", "camera");
             type.setValue(m.type == null ? "motor" : m.type);
             name.setText(nz(m.name));
             name.setPromptText("hardware name");
@@ -1093,11 +1097,39 @@ public class WorkbenchApp extends Application {
             turretFacts.setWrapText(true);
             turretFacts.setMaxWidth(320);
             turretBox = new VBox(4, turretGrid, turretFacts);
+            RobotProfile.Camera ca = m.camera == null ? new RobotProfile.Camera() : m.camera;
+            camModel.setText(nz(ca.model)); camSerial.setText(nz(ca.serialNumber)); camTurret.setText(nz(ca.turret));
+            camX.setText(num(ca.offsetXIn)); camY.setText(num(ca.offsetYIn)); camHeight.setText(num(ca.heightIn));
+            camHeading.setText(num(ca.headingDeg)); camPitch.setText(num(ca.pitchDeg)); camFov.setText(num(ca.fovDeg));
+            camW.setText(String.valueOf(ca.widthPx)); camH.setText(String.valueOf(ca.heightPx));
+            camSerial.setPromptText("from the Driver Hub");
+            camTurret.setPromptText("(none)");
+            for (TextField f : List.of(camX, camY, camHeight, camHeading, camPitch, camFov, camW, camH)) f.setPrefWidth(62);
+            cameraBox.setHgap(6); cameraBox.setVgap(4);
+            cameraBox.add(small("Model"), 0, 0); cameraBox.add(camModel, 1, 0, 3, 1);
+            cameraBox.add(small("Serial no."), 0, 1); cameraBox.add(camSerial, 1, 1, 3, 1);
+            cameraBox.add(small("On turret"), 0, 2); cameraBox.add(camTurret, 1, 2, 3, 1);
+            cameraBox.addRow(3, small("Lens X in"), camX, small("Lens Y in"), camY);
+            cameraBox.addRow(4, small("Height in"), camHeight, small("Looks °"), camHeading);
+            cameraBox.addRow(5, small("Tilt °"), camPitch, small("View °"), camFov);
+            cameraBox.addRow(6, small("Width px"), camW, small("Height px"), camH);
+            for (Node n : cameraBox.getChildren()) if (n instanceof Label l) l.setMinWidth(Label.USE_PREF_SIZE);
+            camModel.setTooltip(new Tooltip("What it is, e.g. Logitech C270 or goBILDA USB camera."));
+            camSerial.setTooltip(new Tooltip("The webcam's serial number, from the Driver Hub (Configure Robot, then the webcam).\nThe generated configuration file lists the webcam only when this is filled in."));
+            camTurret.setTooltip(new Tooltip("The turret the camera is mounted on, so it turns with it. Leave blank for a camera on the chassis.\nOn a turret, the lens position and direction are measured from the turret's pivot and its 0."));
+            camX.setTooltip(new Tooltip("Lens position, inches: + forward of the robot's center (or the turret's pivot), - back."));
+            camY.setTooltip(new Tooltip("Lens position, inches: + left of the robot's center (or the turret's pivot), - right."));
+            camHeight.setTooltip(new Tooltip("Lens height above the floor, inches."));
+            camHeading.setTooltip(new Tooltip("Which way it looks, degrees: 0 = straight ahead, 90 = left, -90 = right, 180 = backwards."));
+            camPitch.setTooltip(new Tooltip("Tilt, degrees: 0 = level, + tilted up, - tilted down."));
+            camFov.setTooltip(new Tooltip("Horizontal field of view from the spec sheet, degrees (Logitech C270 about 60, C920 about 70)."));
+            camW.setTooltip(new Tooltip("Image width your code asks for, pixels (e.g. 640)."));
+            camH.setTooltip(new Tooltip("Image height your code asks for, pixels (e.g. 480)."));
             Button remove = new Button("✕");
             remove.setTooltip(new Tooltip("Remove this mechanism"));
             HBox top = new HBox(6, type, name, remove);
             HBox.setHgrow(name, Priority.ALWAYS);
-            box = new VBox(4, top, motor, flywheelBox, servoBox, ledBox, turretBox, speed);
+            box = new VBox(4, top, motor, flywheelBox, servoBox, ledBox, turretBox, cameraBox, speed);
             box.setPadding(new Insets(6));
             box.setStyle("-fx-background-color: #f4f6fa; -fx-background-radius: 6;");
             ChangeListener<Object> edit = (o, a, b) -> { syncVisibility(); onEdit(); };
@@ -1108,7 +1140,8 @@ public class WorkbenchApp extends Application {
             ledColor1.valueProperty().addListener(edit);
             ledColor2.valueProperty().addListener(edit);
             ledPattern.valueProperty().addListener(edit);
-            for (TextField f : List.of(gear, diameter, mass, ball, servoRange, servoSpeed, turretGear, turretMin, turretMax, turretStart, turretX, turretY)) {
+            for (TextField f : List.of(gear, diameter, mass, ball, servoRange, servoSpeed, turretGear, turretMin, turretMax, turretStart, turretX, turretY,
+                    camModel, camSerial, camTurret, camX, camY, camHeight, camHeading, camPitch, camFov, camW, camH)) {
                 f.textProperty().addListener(edit);
             }
             remove.setOnAction(e -> { rows.remove(this); mechanismRows.getChildren().remove(box); onEdit(); });
@@ -1127,6 +1160,8 @@ public class WorkbenchApp extends Application {
             boolean isTurret = "turret".equals(type.getValue());
             boolean isMotor = "motor".equals(type.getValue()) || isFly || isTurret;
             turretBox.setVisible(isTurret); turretBox.setManaged(isTurret);
+            boolean isCamera = "camera".equals(type.getValue());
+            cameraBox.setVisible(isCamera); cameraBox.setManaged(isCamera);
             flywheelBox.setVisible(isFly); flywheelBox.setManaged(isFly);
             boolean isServo = "servo".equals(type.getValue());
             servoBox.setVisible(isServo); servoBox.setManaged(isServo);
@@ -1172,6 +1207,20 @@ public class WorkbenchApp extends Application {
                 m.turret.offsetXIn = parseAny(turretX);
                 m.turret.offsetYIn = parseAny(turretY);
                 turretFacts.setText(turretFactsText(m.motorType, m.turret));
+            }
+            if ("camera".equals(m.type)) {
+                m.camera = new RobotProfile.Camera();
+                m.camera.model = camModel.getText().trim().isEmpty() ? null : camModel.getText().trim();
+                m.camera.serialNumber = camSerial.getText().trim().isEmpty() ? null : camSerial.getText().trim();
+                m.camera.turret = camTurret.getText().trim().isEmpty() ? null : camTurret.getText().trim();
+                m.camera.offsetXIn = parseAny(camX);
+                m.camera.offsetYIn = parseAny(camY);
+                m.camera.heightIn = parseAny(camHeight);
+                m.camera.headingDeg = parseAny(camHeading);
+                m.camera.pitchDeg = parseAny(camPitch);
+                m.camera.fovDeg = parse(camFov);
+                m.camera.widthPx = (int) Math.round(parse(camW));
+                m.camera.heightPx = (int) Math.round(parse(camH));
             }
             if ("crservo".equals(m.type) && !speed.getText().isBlank()) {
                 try { m.maxDegreesPerSecond = Double.parseDouble(speed.getText().trim()); }
