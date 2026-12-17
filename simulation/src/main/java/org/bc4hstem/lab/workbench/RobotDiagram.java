@@ -139,6 +139,14 @@ final class RobotDiagram {
             if (p.balls.feeder != null) feeder(g, p, highlight, cx, cy, half, size);
         }
 
+        // cameras: the lens and the cone it sees, on top so the view is never hidden
+        if (p.mechanisms != null) {
+            for (int i = 0; i < p.mechanisms.size(); i++) {
+                RobotProfile.Mechanism m = p.mechanisms.get(i);
+                if (m != null && "camera".equals(m.type)) drawCamera(g, p, m, cx, cy, size, ("mech:" + i).equals(highlight));
+            }
+        }
+
         // size
         g.setStroke(MUTED);
         g.setLineWidth(1);
@@ -173,6 +181,7 @@ final class RobotDiagram {
                 if (hl) { g.setStroke(HIGHLIGHT); g.setLineWidth(2); g.strokeRoundRect(mx, my, mechPanel - 20, 44, 10, 10); }
                 if ("led".equals(m.type)) ledIcon(g, m.led == null ? new RobotProfile.Led() : m.led, mx + 20, my + 22);
                 else if ("turret".equals(m.type)) turretIcon(g, mx + 20, my + 22);
+                else if ("camera".equals(m.type)) cameraIcon(g, mx + 20, my + 22);
                 else icon(g, nz(m.type), mx + 20, my + 22);
                 g.setFill(INK);
                 g.setFont(Font.font("System", FontWeight.BOLD, 13));
@@ -363,6 +372,103 @@ final class RobotDiagram {
         g.setLineWidth(size * 0.035);
         g.strokeLine(px, py, ex, ey);
         g.setLineCap(javafx.scene.shape.StrokeLineCap.SQUARE);
+    }
+
+    /** Camera colour: the cone, the lens and its label. */
+    private static final Color CAMERA = Color.web("#5bc0eb");
+
+    /**
+     * Where a camera's lens is and which way it looks, in robot inches and degrees (x forward, y left,
+     * heading counter-clockwise from ahead). On a turret, its offsets and heading turn with the turret's start angle.
+     */
+    static double[] cameraPose(RobotProfile p, RobotProfile.Camera c) {
+        double x = c.offsetXIn, y = c.offsetYIn, heading = c.headingDeg;
+        RobotProfile.Mechanism turret = c.turret == null || p.mechanisms == null ? null : p.mechanisms.stream()
+                .filter(m -> m != null && "turret".equals(m.type) && c.turret.equals(m.name)).findFirst().orElse(null);
+        if (turret != null) {
+            RobotProfile.Turret t = turret.turret == null ? new RobotProfile.Turret() : turret.turret;
+            double a = Math.toRadians(t.startAngleDeg);
+            x = t.offsetXIn + c.offsetXIn * Math.cos(a) - c.offsetYIn * Math.sin(a);
+            y = t.offsetYIn + c.offsetXIn * Math.sin(a) + c.offsetYIn * Math.cos(a);
+            heading += t.startAngleDeg;
+        }
+        return new double[]{x, y, heading};
+    }
+
+    /** A camera from above: its view cone, a small body with a lens, and a label with its height and tilt. */
+    private static void drawCamera(GraphicsContext g, RobotProfile p, RobotProfile.Mechanism m, double cx, double cy, double size, boolean hl) {
+        RobotProfile.Camera c = m.camera == null ? new RobotProfile.Camera() : m.camera;
+        double[] pose = cameraPose(p, c);
+        double k = size / 18.0;   // pixels per inch
+        double lx = cx - clamp(pose[1], 12) * k, ly = cy - clamp(pose[0], 12) * k;
+        double h = pose[2];
+        double fov = Math.max(1, Math.min(180, c.fovDeg));
+        double reach = size * 0.62;
+
+        // the cone: what the lens sees, fading with distance
+        Color edge = hl ? HIGHLIGHT : CAMERA;
+        g.setFill(new javafx.scene.paint.RadialGradient(0, 0, lx, ly, reach, false, javafx.scene.paint.CycleMethod.NO_CYCLE,
+                new javafx.scene.paint.Stop(0, edge.deriveColor(0, 1, 1, hl ? 0.45 : 0.35)),
+                new javafx.scene.paint.Stop(1, edge.deriveColor(0, 1, 1, 0.02))));
+        g.fillArc(lx - reach, ly - reach, 2 * reach, 2 * reach, 90 + h - fov / 2, fov, javafx.scene.shape.ArcType.ROUND);
+        g.setStroke(edge.deriveColor(0, 1, 1, 0.8));
+        g.setLineWidth(hl ? 2 : 1.2);
+        g.setLineDashes(5, 4);
+        for (double side : new double[]{-fov / 2, fov / 2}) {
+            double a = Math.toRadians(h + side);
+            g.strokeLine(lx, ly, lx - Math.sin(a) * reach, ly - Math.cos(a) * reach);
+        }
+        g.setLineDashes((double[]) null);
+
+        // the body, turned to face its heading, with the lens at the front
+        double bw = 2.6 * k, bh = 1.5 * k;
+        g.save();
+        g.translate(lx, ly);
+        g.rotate(-h);
+        g.setFill(Color.web("#111a2e"));
+        g.fillRoundRect(-bw / 2, -bh / 2, bw, bh, 4, 4);
+        g.setStroke(hl ? HIGHLIGHT : Color.BLACK);
+        g.setLineWidth(hl ? 3 : 1.5);
+        g.strokeRoundRect(-bw / 2, -bh / 2, bw, bh, 4, 4);
+        double lr = 0.45 * k;
+        g.setFill(edge);
+        g.fillOval(-lr, -bh / 2 - lr * 0.6, 2 * lr, 2 * lr);
+        g.restore();
+
+        // label out at the far end of the cone, clear of the robot's other labels
+        double ha = Math.toRadians(h);
+        double tx = lx - Math.sin(ha) * reach * 0.8, ty = ly - Math.cos(ha) * reach * 0.8;
+        String text = "camera \"" + nz(m.name) + "\" · USB\n" + trim(c.heightIn) + " in high"
+                + (c.pitchDeg == 0 ? ", level" : ", tilted " + trim(Math.abs(c.pitchDeg)) + "° " + (c.pitchDeg > 0 ? "up" : "down"));
+        Font font = Font.font("System", FontWeight.BOLD, 11);
+        javafx.scene.text.Text probe = new javafx.scene.text.Text(text);
+        probe.setFont(font);
+        double tw = probe.getLayoutBounds().getWidth() + 10, th = probe.getLayoutBounds().getHeight() + 6;
+        double boxLeft = tx - tw / 2;
+        g.setFill(Color.web("#0b1020", 0.85));
+        g.fillRoundRect(boxLeft, ty - th / 2, tw, th, 8, 8);
+        if (hl) { g.setStroke(HIGHLIGHT); g.setLineWidth(1.5); g.strokeRoundRect(boxLeft, ty - th / 2, tw, th, 8, 8); }
+        g.setFill(CAMERA);
+        g.setFont(font);
+        g.setTextBaseline(VPos.CENTER);
+        g.setTextAlign(TextAlignment.LEFT);
+        g.fillText(text, boxLeft + 5, ty);
+        g.setTextAlign(TextAlignment.CENTER);
+    }
+
+    private static double clamp(double v, double limit) {
+        return Math.max(-limit, Math.min(limit, v));
+    }
+
+    /** A camera icon: a body with a lens. */
+    private static void cameraIcon(GraphicsContext g, double x, double y) {
+        g.setFill(CAMERA);
+        g.fillRoundRect(x - 11, y - 7, 22, 14, 4, 4);
+        g.fillRect(x - 4, y - 10, 8, 4);
+        g.setFill(BACKGROUND);
+        g.fillOval(x - 5, y - 5, 10, 10);
+        g.setFill(CAMERA);
+        g.fillOval(x - 2.5, y - 2.5, 5, 5);
     }
 
     /** A turret from above: a disc with a barrel. */
