@@ -136,6 +136,7 @@ final class RobotDiagram {
                 label(g, "launcher \"" + p.balls.launcher + "\"  " + Math.round(p.balls.launchAngleDeg) + "°",
                         lx - e[2] * (r + size * 0.08), ly - e[3] * (r + size * 0.08));
             }
+            if (p.balls.feeder != null) feeder(g, p, highlight, cx, cy, half, size);
         }
 
         // size
@@ -267,9 +268,61 @@ final class RobotDiagram {
         };
     }
 
+    /**
+     * The feeder (e.g. the windmill): one spoke per slot (360 ÷ degreesPerBall), as in the simulator, beside the middle on the launcher's
+     * half, so it clears the Pinpoint and the launcher label. The gate is the short yellow bar on its launcher side.
+     * Each is highlighted with its mechanism.
+     */
+    private static void feeder(GraphicsContext g, RobotProfile p, String highlight, double cx, double cy, double half, double size) {
+        double[] e = edge(p.balls.launchSide, cx, cy, half);
+        double px = -e[3], py = e[2];                       // across the robot
+        double r = size * 0.065;
+        double fx = cx + e[2] * size * 0.13 + px * size * 0.24, fy = cy + e[3] * size * 0.13 + py * size * 0.24;
+        boolean hl = highlight != null && highlight.equals("mech:" + mechanismIndex(p, p.balls.feeder));
+        int slots = Math.max(1, (int) Math.round(360.0 / Math.max(1, p.balls.degreesPerBall)));
+
+        g.setFill(Color.web("#1b2640"));
+        g.fillOval(fx - r, fy - r, 2 * r, 2 * r);
+        g.setStroke(hl ? HIGHLIGHT : Color.web("#9aa7bd"));
+        g.setLineWidth(hl ? 3 : 2);
+        for (int i = 0; i < slots; i++) {
+            double a = 2 * Math.PI * i / slots + Math.PI / 4;
+            g.strokeLine(fx, fy, fx + Math.cos(a) * r * 0.9, fy + Math.sin(a) * r * 0.9);
+        }
+        g.strokeOval(fx - r, fy - r, 2 * r, 2 * r);
+
+        if (p.balls.gate != null) {
+            boolean ghl = highlight != null && highlight.equals("mech:" + mechanismIndex(p, p.balls.gate));
+            double gx = fx + e[2] * (r + size * 0.02), gy = fy + e[3] * (r + size * 0.02);
+            double barHalf = r * 0.8;
+            g.setStroke(ghl ? HIGHLIGHT : Color.web("#f5c542"));
+            g.setLineWidth(size * 0.016);
+            g.strokeLine(gx - px * barHalf, gy - py * barHalf, gx + px * barHalf, gy + py * barHalf);
+        }
+        g.setLineWidth(1.5);
+
+        String port = HubPorts.where(p, p.balls.feeder);
+        double lx = fx - e[2] * (r + size * 0.05), ly = fy - e[3] * (r + size * 0.05);
+        label(g, "feeder \"" + p.balls.feeder + "\"" + (port == null ? "" : "  ·  " + port), lx, ly);
+        if (p.balls.gate != null) label(g, "gate \"" + p.balls.gate + "\"", lx - e[2] * 14, ly - e[3] * 14);
+    }
+
+    private static int mechanismIndex(RobotProfile p, String name) {
+        if (p.mechanisms == null || name == null) return -1;
+        for (int i = 0; i < p.mechanisms.size(); i++) {
+            RobotProfile.Mechanism m = p.mechanisms.get(i);
+            if (m != null && name.equals(m.name)) return i;
+        }
+        return -1;
+    }
+
     private static void label(GraphicsContext g, String text, double x, double y) {
+        label(g, text, x, y, TextAlignment.CENTER);
+    }
+
+    private static void label(GraphicsContext g, String text, double x, double y, TextAlignment align) {
         g.setFont(Font.font("System", FontWeight.BOLD, 11));
-        g.setTextAlign(TextAlignment.CENTER);
+        g.setTextAlign(align);
         g.setTextBaseline(VPos.CENTER);
         g.setFill(Color.web("#111a2e", 0.85));
         g.fillText(text, x, y);
