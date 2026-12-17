@@ -191,8 +191,7 @@ final class RobotDiagram {
         if (port == null) return;
         g.setFont(Font.font("System", FontWeight.BOLD, 10));
         double tw = port.length() * 6.2 + 8;
-        boolean control = port.startsWith("CH");
-        g.setFill(control ? Color.web("#1d4ed8") : Color.web("#7c3aed"));
+        g.setFill(port.startsWith("CH") ? Color.web("#1d4ed8") : port.startsWith("EH2") ? Color.web("#0f766e") : Color.web("#7c3aed"));
         g.fillRoundRect(right - tw, y - 1, tw, 15, 6, 6);
         g.setFill(Color.WHITE);
         g.setTextAlign(TextAlignment.CENTER);

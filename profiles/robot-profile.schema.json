@@ -74,7 +74,8 @@
       "description": "Optional: which hub port each device is plugged into, like the Driver Hub configuration. The Workbench draws it and checks it",
       "properties": {
         "control": { "$ref": "#/$defs/hubPorts", "description": "Control Hub. I2C bus 0 is its built-in IMU (\"imu\")" },
-        "expansion": { "$ref": "#/$defs/hubPorts", "description": "Expansion Hub" }
+        "expansion": { "$ref": "#/$defs/hubPorts", "description": "Expansion Hub (address 2)" },
+        "expansion2": { "$ref": "#/$defs/hubPorts", "description": "Second Expansion Hub (address 3). Leave out if the robot has one" }
       }
     },
     "otherDevices": {

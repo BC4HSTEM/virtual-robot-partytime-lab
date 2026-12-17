@@ -26,8 +26,11 @@ public final class DriverHubConfig {
     /** First line after the XML header; marks files this class wrote (and may rewrite or delete). */
     public static final String MARKER = "Generated from robot-profiles/";
 
-    /** Driver Hub module addresses: the Control Hub is always 173; an Expansion Hub ships as 2. */
-    static final int CONTROL_ADDRESS = 173, EXPANSION_ADDRESS = 2;
+    /**
+     * Driver Hub module addresses: the Control Hub is always 173; an Expansion Hub ships as 2. A second
+     * Expansion Hub must be changed to 3 (REV Hardware Client) so the two don't clash.
+     */
+    static final int CONTROL_ADDRESS = 173, EXPANSION_ADDRESS = 2, EXPANSION2_ADDRESS = 3;
 
     private DriverHubConfig() {}
 
@@ -87,6 +90,8 @@ public final class DriverHubConfig {
         x.append("    <LynxUsbDevice name=\"Control Hub Portal\" serialNumber=\"(embedded)\" parentModuleAddress=\"").append(CONTROL_ADDRESS).append("\">\n");
         Map<String, String> expansion = HubPorts.ports(p.wiring, HubPorts.EXPANSION);
         if (!expansion.isEmpty()) module(x, "Expansion Hub 2", EXPANSION_ADDRESS, expansion, tags);
+        Map<String, String> expansion2 = HubPorts.ports(p.wiring, HubPorts.EXPANSION2);
+        if (!expansion2.isEmpty()) module(x, "Expansion Hub 3", EXPANSION2_ADDRESS, expansion2, tags);
         module(x, "Control Hub", CONTROL_ADDRESS, HubPorts.ports(p.wiring, HubPorts.CONTROL), tags);
         x.append("    </LynxUsbDevice>\n");
         x.append("</Robot>\n");
@@ -117,7 +122,8 @@ public final class DriverHubConfig {
 
     /**
      * Reads a Driver Hub configuration file (e.g. pulled from /sdcard/FIRST on the robot).
-     * The hub with address 173 (or the one named "Control Hub") is the Control Hub; any other is the Expansion Hub.
+     * The hub with address 173 (or the one named "Control Hub") is the Control Hub. Of the others, the lowest
+     * address is the Expansion Hub and the next the second Expansion Hub; a fourth hub is skipped.
      */
     public static Read read(String xml) {
         Document doc;
@@ -133,13 +139,18 @@ public final class DriverHubConfig {
         RobotProfile.Wiring w = new RobotProfile.Wiring();
         Map<String, String> types = new LinkedHashMap<>();
         List<String> skipped = new ArrayList<>();
-        NodeList modules = robot.getElementsByTagName("LynxModule");
-        int expansionHubs = 0;
-        for (int i = 0; i < modules.getLength(); i++) {
-            Element m = (Element) modules.item(i);
-            boolean control = String.valueOf(CONTROL_ADDRESS).equals(m.getAttribute("port")) || "Control Hub".equals(m.getAttribute("name"));
-            if (!control && ++expansionHubs > 1) { skipped.add("hub \"" + m.getAttribute("name") + "\": the lab knows one Expansion Hub"); continue; }
-            Map<String, String> ports = control ? w.control : w.expansion;
+        NodeList moduleNodes = robot.getElementsByTagName("LynxModule");
+        List<Element> modules = new ArrayList<>();
+        for (int i = 0; i < moduleNodes.getLength(); i++) modules.add((Element) moduleNodes.item(i));
+        java.util.function.Predicate<Element> isControl = m ->
+                String.valueOf(CONTROL_ADDRESS).equals(m.getAttribute("port")) || "Control Hub".equals(m.getAttribute("name"));
+        List<Element> expansions = modules.stream().filter(isControl.negate())
+                .sorted(java.util.Comparator.comparingInt(m -> address(m))).toList();
+        for (Element m : modules) {
+            boolean control = isControl.test(m);
+            int index = control ? -1 : expansions.indexOf(m);
+            if (index > 1) { skipped.add("hub \"" + m.getAttribute("name") + "\": the lab knows two Expansion Hubs at most"); continue; }
+            Map<String, String> ports = HubPorts.portsToFill(w, control ? HubPorts.CONTROL : index == 0 ? HubPorts.EXPANSION : HubPorts.EXPANSION2);
             for (Node c = m.getFirstChild(); c != null; c = c.getNextSibling()) {
                 if (!(c instanceof Element d)) continue;
                 String tag = d.getTagName(), name = d.getAttribute("name");
@@ -160,7 +171,13 @@ public final class DriverHubConfig {
         // Keep each hub's ports in the order the Workbench writes them.
         w.control = ordered(w.control);
         w.expansion = ordered(w.expansion);
+        if (w.expansion2 != null) w.expansion2 = ordered(w.expansion2);
+        HubPorts.tidy(w);
         return new Read(w, types, skipped);
+    }
+
+    private static int address(Element m) {
+        try { return Integer.parseInt(m.getAttribute("port")); } catch (NumberFormatException e) { return Integer.MAX_VALUE; }
     }
 
     private static Map<String, String> ordered(Map<String, String> ports) {
@@ -195,7 +212,7 @@ public final class DriverHubConfig {
             others.add(new RobotProfile.OtherDevice(name, HubPorts.otherType(tag) == null ? null : tag));
         });
         for (String n : simulated.keySet()) if (!r.types().containsKey(n)) notes.add("\"" + n + "\" is on this robot but not in the file");
-        p.wiring = r.wiring().control.isEmpty() && r.wiring().expansion.isEmpty() ? null : r.wiring();
+        p.wiring = HubPorts.isEmpty(r.wiring()) ? null : r.wiring();
         p.otherDevices = others.isEmpty() ? null : others;
         return notes;
     }

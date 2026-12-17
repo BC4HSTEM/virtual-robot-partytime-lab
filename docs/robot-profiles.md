@@ -127,7 +127,10 @@ its code. When a wire comes loose or a hub is swapped, the team can see where ev
 - In the Workbench, open the **Hubs & ports** tab under the robot. Each port lists the devices that
   fit it, then the TeamCode names this robot doesn't have yet. Type any other name, such as a sensor's.
 - The robot drawing tags each device with its port: **CH** = Control Hub (blue), **EH** = Expansion Hub
-  (purple), e.g. `CH M0`, `EH S2`, `CH I2C 1`.
+  (purple), **EH2** = second Expansion Hub (teal), e.g. `CH M0`, `EH S2`, `CH I2C 1`.
+- **A second Expansion Hub:** tick *This robot has a second Expansion Hub* in the tab. It is saved as
+  `expansion2`. Before wiring it, change its address to **3** with the REV Hardware Client (both
+  Expansion Hubs ship as address 2, and two hubs with the same address can't share the bus).
 - Both hubs have the same ports: `motor0`-`motor3`, `servo0`-`servo5`, `i2c0`-`i2c3`, `digital0`-`digital7`,
   `analog0`-`analog3`. The Control Hub's built-in IMU is on I2C bus 0, usually named `imu`.
 
@@ -164,8 +167,9 @@ the Driver Hub shows which one a hub has.
 Driver Hub file…** in the Hubs & ports tab. The Workbench fills in the ports and the other devices
 and lists anything it skipped.
 
-Not supported yet: webcams (they are listed by serial number, not on a hub port) and a second
-Expansion Hub. A robot that needs them keeps a hand-made configuration for now.
+Reading a file: the hub at address 173 is the Control Hub, the lowest other address is the Expansion
+Hub and the next is the second Expansion Hub. Not supported yet: webcams (listed by serial number,
+not on a hub port) and a third Expansion Hub.
 
 The checks catch the usual mistakes:
 - a port that doesn't exist (`motor4`);
