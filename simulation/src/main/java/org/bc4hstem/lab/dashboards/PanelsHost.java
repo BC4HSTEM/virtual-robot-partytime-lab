@@ -22,12 +22,19 @@ import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerNotifier;
 public final class PanelsHost {
     public static final int PAGE_PORT = 8001;
 
+    /**
+     * Panels keeps the Context only as a WeakReference (on a robot the app holds it for its whole life).
+     * Without this strong reference the garbage collector frees it after a while, and the page then answers
+     * "Context lost, cannot serve assets" for the rest of the run.
+     */
+    private static Context context;
+
     private PanelsHost() { }
 
     /** Starts Panels. Returns null on success, or what went wrong. */
     public static String start() {
         try {
-            Context context = new Context();
+            context = new Context();
             FtcEventLoop eventLoop = new FtcEventLoop();
             Panels.INSTANCE.initPanels$com_bylazar_Panels_release(context, eventLoop);
             if (!Panels.INSTANCE.getWasStarted()) return "Panels did not finish starting (see messages above)";
