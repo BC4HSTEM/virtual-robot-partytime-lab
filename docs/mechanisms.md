@@ -222,6 +222,12 @@ port in the wiring. Measure its mount on the real robot:
 | `fovDeg` | horizontal field of view from the spec sheet: Logitech C270 about 60, C920 about 70 (60) |
 | `widthPx`, `heightPx` | the image size the code asks for (640 x 480) |
 
+The Workbench draws the camera where its lens is, with the cone it sees (its field of view) and a
+tag with its height and tilt. On a turret it turns with the turret's start angle. Click its row in
+the mechanism list to light it up.
+
+![A camera on the Workbench](assets/workbench-camera.png)
+
 In BIOBUZZ the AprilTags are on the HIVES. Each group of tags (a *cluster*) reports the centre of a
 CELL opening, so they are good for aiming. They move with the HIVE, so they can't tell the robot
 where it is on the field.
