@@ -438,8 +438,84 @@ class ProfileLoaderTest {
         assertEquals("launcher", p.wiring.expansion.get("motor0"));
         assertEquals(java.util.List.of("light_left", "claw_position", "sensor_otos", "imu"), p.otherDevices.stream().map(d -> d.name).toList());
         assertEquals("LynxEmbeddedIMU", p.otherDevices.get(3).type);
-        assertTrue(notes.contains("skipped palmcam (Webcam, not on a hub port)"), notes.toString());
+        assertTrue(notes.stream().anyMatch(n -> n.startsWith("skipped palmcam (Webcam, not on a hub port)")), notes.toString());
         assertTrue(notes.contains("\"odo\" is on this robot but not in the file"), notes.toString());
+    }
+
+    // ---- cameras ----
+
+    private static final String WITH_CAMERA = VALID.replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }",
+            "{ \"type\": \"crservo\", \"name\": \"windMill\" }, "
+                    + "{ \"type\": \"camera\", \"name\": \"Webcam 1\", \"camera\": { \"model\": \"Logitech C270\", \"offsetXIn\": 7, "
+                    + "\"heightIn\": 10, \"pitchDeg\": 15, \"fovDeg\": 60 } }");
+
+    @Test
+    void aCameraLoadsWithItsMount() {
+        RobotProfile p = parse(WITH_CAMERA);
+        RobotProfile.Mechanism cam = p.mechanisms.get(3);
+        assertEquals("camera", cam.type);
+        assertEquals("Logitech C270", cam.camera.model);
+        assertEquals(7, cam.camera.offsetXIn);
+        assertEquals(15, cam.camera.pitchDeg);
+        assertEquals(640, cam.camera.widthPx);   // default
+        assertNull(cam.camera.turret);
+        assertTrue(HubPorts.devices(p).keySet().stream().noneMatch("Webcam 1"::equals), "a webcam has no hub port");
+    }
+
+    @Test
+    void aCameraWithoutSettingsUsesTheDefaults() {
+        RobotProfile p = parse(VALID.replace("{ \"type\": \"servo\", \"name\": \"pusher\" }",
+                "{ \"type\": \"servo\", \"name\": \"pusher\" }, { \"type\": \"camera\", \"name\": \"cam\" }"));
+        assertNull(p.mechanisms.get(2).camera);
+    }
+
+    @Test
+    void cameraMountMustBeOnTheRobot() {
+        ProfileException e = problemsWith(WITH_CAMERA.replace("\"offsetXIn\": 7", "\"offsetXIn\": 12").replace("\"pitchDeg\": 15", "\"pitchDeg\": 120"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("camera.offsetXIn")), e.getMessage());
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("camera.pitchDeg")), e.getMessage());
+    }
+
+    @Test
+    void aCameraOnATurretNeedsARealTurret() {
+        ProfileException e = problemsWith(WITH_CAMERA.replace("\"fovDeg\": 60", "\"fovDeg\": 60, \"turret\": \"launcher\""));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("camera.turret") && s.contains("needs to be a turret")), e.getMessage());
+    }
+
+    @Test
+    void cameraSettingsOnlyGoOnACamera() {
+        ProfileException e = problemsWith(VALID.replace("{ \"type\": \"servo\", \"name\": \"pusher\" }",
+                "{ \"type\": \"servo\", \"name\": \"pusher\", \"camera\": { } }"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("only for type camera")), e.getMessage());
+    }
+
+    @Test
+    void aWebcamOnAHubPortIsAMistake() {
+        String json = WITH_CAMERA.substring(0, WITH_CAMERA.lastIndexOf('}'))
+                + ", \"wiring\": { \"control\": { \"motor0\": \"frontLeft\", \"servo0\": \"Webcam 1\" } } }";
+        ProfileException e = problemsWith(json);
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("is a camera") && s.contains("USB port")), e.getMessage());
+    }
+
+    @Test
+    void theDriverHubFileListsAWebcamWithItsSerialNumberAndReadsItBack() {
+        String json = WITH_CAMERA.replace("\"model\": \"Logitech C270\"", "\"model\": \"Logitech C270\", \"serialNumber\": \"984806E0\"");
+        json = json.substring(0, json.lastIndexOf('}')) + ", \"wiring\": { \"control\": { \"motor0\": \"frontLeft\" } } }";
+        RobotProfile p = parse(json);
+        String xml = DriverHubConfig.toXml(p);
+        assertTrue(xml.contains("    <Webcam name=\"Webcam 1\" serialNumber=\"984806E0\" />\n</Robot>"), xml);
+
+        RobotProfile back = parse(ProfileLoader.toJson(p));
+        back.mechanisms.get(3).camera.serialNumber = null;
+        java.util.List<String> notes = DriverHubConfig.apply(DriverHubConfig.read(xml), back);
+        assertEquals("984806E0", back.mechanisms.get(3).camera.serialNumber);
+        assertTrue(notes.contains("\"Webcam 1\": webcam serial number 984806E0 copied from the file"), notes.toString());
+    }
+
+    @Test
+    void aWebcamWithoutASerialNumberIsLeftOutOfTheDriverHubFile() {
+        String json = WITH_CAMERA.substring(0, WITH_CAMERA.lastIndexOf('}')) + ", \"wiring\": { \"control\": { \"motor0\": \"frontLeft\" } } }";
+        assertFalse(DriverHubConfig.toXml(parse(json)).contains("Webcam"));
     }
 
     // ---- a second Expansion Hub ----

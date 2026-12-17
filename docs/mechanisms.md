@@ -198,6 +198,39 @@ In the profile's `"balls"` section, `"turret": "turretMotor"` says the turret ca
 - The hard stops don't bounce, and a stalled motor draws no current in the simulator.
 - Only the first turret on a robot is drawn.
 
+## Camera
+
+A `camera` mechanism is a USB webcam. It plugs into the Control Hub's USB port, so it has no hub
+port in the wiring. Measure its mount on the real robot:
+
+```json
+{ "type": "camera", "name": "Webcam 1",
+  "camera": { "model": "Logitech C270", "serialNumber": "984806E0", "turret": null,
+              "offsetXIn": 7, "offsetYIn": 0, "heightIn": 10, "headingDeg": 0, "pitchDeg": -10,
+              "fovDeg": 60, "widthPx": 640, "heightPx": 480 } }
+```
+
+| Setting | Meaning (default) |
+|---|---|
+| `model` | what it is, shown on the Workbench ("USB webcam") |
+| `serialNumber` | from the Driver Hub configuration. The generated configuration file lists the webcam only when it is set; reading a Driver Hub file fills it in |
+| `turret` | the turret it is mounted on, so it turns with it (none). On a turret, the offsets and heading are measured from the turret's pivot and its 0 |
+| `offsetXIn`, `offsetYIn` | lens position, inches: + forward, + left of the robot's center (0, 0) |
+| `heightIn` | lens height above the floor, inches (8) |
+| `headingDeg` | which way it looks: 0 ahead, 90 left, 180 backwards (0) |
+| `pitchDeg` | tilt: + up, - down (0) |
+| `fovDeg` | horizontal field of view from the spec sheet: Logitech C270 about 60, C920 about 70 (60) |
+| `widthPx`, `heightPx` | the image size the code asks for (640 x 480) |
+
+In BIOBUZZ the AprilTags are on the HIVES. Each group of tags (a *cluster*) reports the centre of a
+CELL opening, so they are good for aiming. They move with the HIVE, so they can't tell the robot
+where it is on the field.
+
+### Limits (for now)
+
+- The simulator gives the code a webcam by that name, but it doesn't see AprilTags yet.
+- A Limelight isn't supported yet.
+
 ## Game pieces
 
 ![Simulator with pollen on the field and two in the air](assets/sim-balls.png)

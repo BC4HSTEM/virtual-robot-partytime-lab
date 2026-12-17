@@ -94,6 +94,10 @@ public final class DriverHubConfig {
         if (!expansion2.isEmpty()) module(x, "Expansion Hub 3", EXPANSION2_ADDRESS, expansion2, tags);
         module(x, "Control Hub", CONTROL_ADDRESS, HubPorts.ports(p.wiring, HubPorts.CONTROL), tags);
         x.append("    </LynxUsbDevice>\n");
+        for (RobotProfile.Mechanism m : p.mechanisms == null ? List.<RobotProfile.Mechanism>of() : p.mechanisms) {
+            if (m == null || !"camera".equals(m.type) || m.camera == null || m.camera.serialNumber == null) continue;
+            x.append("    <Webcam name=\"").append(escape(m.name)).append("\" serialNumber=\"").append(escape(m.camera.serialNumber)).append("\" />\n");
+        }
         x.append("</Robot>\n");
         return x.toString();
     }
@@ -118,7 +122,11 @@ public final class DriverHubConfig {
     }
 
     /** What a Driver Hub configuration file says: the port map, every device's type, and anything skipped. */
-    public record Read(RobotProfile.Wiring wiring, Map<String, String> types, List<String> skipped) {}
+    public record Read(RobotProfile.Wiring wiring, Map<String, String> types, List<String> skipped, Map<String, String> webcams) {
+        public Read(RobotProfile.Wiring wiring, Map<String, String> types, List<String> skipped) {
+            this(wiring, types, skipped, Map.of());
+        }
+    }
 
     /**
      * Reads a Driver Hub configuration file (e.g. pulled from /sdcard/FIRST on the robot).
@@ -164,7 +172,13 @@ public final class DriverHubConfig {
                 types.put(name, tag);
             }
         }
-        for (String other : List.of("Webcam", "EthernetDevice", "ServoHub")) {
+        Map<String, String> webcams = new LinkedHashMap<>();
+        NodeList cams = robot.getElementsByTagName("Webcam");
+        for (int i = 0; i < cams.getLength(); i++) {
+            Element c = (Element) cams.item(i);
+            webcams.put(c.getAttribute("name"), c.getAttribute("serialNumber"));
+        }
+        for (String other : List.of("EthernetDevice", "ServoHub")) {
             NodeList list = robot.getElementsByTagName(other);
             for (int i = 0; i < list.getLength(); i++) skipped.add(((Element) list.item(i)).getAttribute("name") + " (" + other + ", not on a hub port)");
         }
@@ -173,7 +187,7 @@ public final class DriverHubConfig {
         w.expansion = ordered(w.expansion);
         if (w.expansion2 != null) w.expansion2 = ordered(w.expansion2);
         HubPorts.tidy(w);
-        return new Read(w, types, skipped);
+        return new Read(w, types, skipped, webcams);
     }
 
     private static int address(Element m) {
@@ -204,6 +218,16 @@ public final class DriverHubConfig {
      */
     public static List<String> apply(Read r, RobotProfile p) {
         List<String> notes = new ArrayList<>(r.skipped().stream().map(s -> "skipped " + s).toList());
+        r.webcams().forEach((name, serial) -> {
+            RobotProfile.Mechanism cam = p.mechanisms == null ? null : p.mechanisms.stream()
+                    .filter(m -> m != null && "camera".equals(m.type) && name.equals(m.name)).findFirst().orElse(null);
+            if (cam == null) { notes.add("skipped " + name + " (Webcam, not on a hub port): add a camera mechanism named \"" + name + "\" to keep it"); return; }
+            if (cam.camera == null) cam.camera = new RobotProfile.Camera();
+            if (serial != null && !serial.isBlank() && !serial.equals(cam.camera.serialNumber)) {
+                cam.camera.serialNumber = serial;
+                notes.add("\"" + name + "\": webcam serial number " + serial + " copied from the file");
+            }
+        });
         Map<String, HubPorts.Kind> simulated = HubPorts.devices(p);
         List<RobotProfile.OtherDevice> others = new ArrayList<>();
         r.types().forEach((name, tag) -> {

@@ -191,6 +191,12 @@ final class ProfileParts {
                             model.minAngleDeg(), model.maxAngleDeg(), model.startAngleDeg(),
                             turrets.size() > 1 ? " (only the first turret is drawn)" : "");
                 }
+                case "camera" -> {
+                    hw.put(m.name, new org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName());
+                    RobotProfile.Camera c = m.camera == null ? new RobotProfile.Camera() : m.camera;
+                    System.out.printf("Partytime lab: %s is a camera (%s), %.0f° view%s; the simulator doesn't see AprilTags yet%n",
+                            m.name, c.model == null ? "USB webcam" : c.model, c.fovDeg, c.turret == null ? "" : ", on turret " + c.turret);
+                }
                 default -> throw new IllegalStateException("validated profile has unknown mechanism type " + m.type);
             }
         }

@@ -452,6 +452,11 @@ final class RobotDiagram {
             }
             case "servo" -> "servo · holds a position 0..1";
             case "led" -> "Blinkin LED driver";
+            case "camera" -> {
+                RobotProfile.Camera c = m.camera == null ? new RobotProfile.Camera() : m.camera;
+                yield String.format("camera · %s · %s° view · USB%s", c.model == null ? "USB webcam" : c.model, trim(c.fovDeg),
+                        c.turret == null ? "" : " · on " + c.turret);
+            }
             case "turret" -> {
                 RobotProfile.Turret t = m.turret == null ? new RobotProfile.Turret() : m.turret;
                 yield String.format("turret · %s:1 · stops %s° / %s°", trim(t.gearRatio), trim(t.minAngleDeg), trim(t.maxAngleDeg));

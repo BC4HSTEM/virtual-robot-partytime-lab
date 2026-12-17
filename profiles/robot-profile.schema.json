@@ -98,7 +98,7 @@
         "type": "object",
         "required": ["type", "name"],
         "properties": {
-          "type": { "enum": ["motor", "flywheel", "servo", "crservo", "led", "turret"] },
+          "type": { "enum": ["motor", "flywheel", "servo", "crservo", "led", "turret", "camera"] },
           "name": { "type": "string", "description": "Hardware name, e.g. launcher" },
           "motorType": { "$ref": "#/$defs/motorType" },
           "maxDegreesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
@@ -136,6 +136,24 @@
               "offsetXIn": { "type": "number", "minimum": -9, "maximum": 9, "default": 0, "description": "Pivot from the robot's center, inches: + forward" },
               "offsetYIn": { "type": "number", "minimum": -9, "maximum": 9, "default": 0, "description": "Pivot from the robot's center, inches: + left" },
               "startAngleDeg": { "type": "number", "default": 0, "description": "Where it points when the simulator starts and after STOP, degrees. Between the hard stops" }
+            }
+          },
+          "camera": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "For type camera (a USB webcam, plugged into the Control Hub's USB port, not a hub port). Positions seen from above like the turret: + forward, + left, angles counter-clockwise positive. Measure these on the real robot",
+            "properties": {
+              "model": { "type": "string", "default": "USB webcam", "description": "What it is, e.g. Logitech C270 or goBILDA USB camera. Shown on the Workbench" },
+              "serialNumber": { "type": ["string", "null"], "default": null, "description": "The webcam's serial number, from the Driver Hub configuration (Configure Robot, Webcam). Needed for the generated configuration file to list the webcam" },
+              "turret": { "type": ["string", "null"], "default": null, "description": "A turret mechanism the camera is mounted on: it then turns with the turret, and offsetXIn, offsetYIn and headingDeg are measured from the turret's pivot and its 0. Leave out for a camera fixed to the chassis" },
+              "offsetXIn": { "type": "number", "minimum": -9, "maximum": 9, "default": 0, "description": "Lens position, inches: + forward of the robot's center (or the turret's pivot)" },
+              "offsetYIn": { "type": "number", "minimum": -9, "maximum": 9, "default": 0, "description": "Lens position, inches: + left of the robot's center (or the turret's pivot)" },
+              "heightIn": { "type": "number", "minimum": 0, "maximum": 18, "default": 8, "description": "Lens height above the floor, inches" },
+              "headingDeg": { "type": "number", "minimum": -180, "maximum": 180, "default": 0, "description": "Which way it looks, degrees: 0 = straight ahead, 90 = left, 180 = backwards" },
+              "pitchDeg": { "type": "number", "minimum": -90, "maximum": 90, "default": 0, "description": "Tilt, degrees: 0 = level, + tilted up, - tilted down" },
+              "fovDeg": { "type": "number", "exclusiveMinimum": 0, "maximum": 180, "default": 60, "description": "Horizontal field of view from the spec sheet, degrees (Logitech C270 about 60, C920 about 70)" },
+              "widthPx": { "type": "integer", "minimum": 160, "maximum": 1920, "default": 640, "description": "Image width the code asks for, pixels" },
+              "heightPx": { "type": "integer", "minimum": 120, "maximum": 1080, "default": 480, "description": "Image height the code asks for, pixels" }
             }
           },
           "notes": { "type": "string" }

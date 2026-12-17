@@ -125,7 +125,7 @@ public final class RobotProfile {
     }
 
     public static final class Mechanism {
-        /** "motor", "flywheel", "servo", "crservo", "led" or "turret". */
+        /** "motor", "flywheel", "servo", "crservo", "led", "turret" or "camera". */
         public String type;
         /** Hardware name, e.g. "launcher". */
         public String name;
@@ -143,6 +143,8 @@ public final class RobotProfile {
         public Led led;
         /** For turrets: gearing, hard stops and where it sits on the robot (defaults if left out). */
         public Turret turret;
+        /** For cameras: model, serial number and where it is mounted (defaults if left out). */
+        public Camera camera;
         public String notes;
     }
 
@@ -193,6 +195,39 @@ public final class RobotProfile {
         public double offsetYIn = 0;
         /** Where the turret points when the simulator starts and after STOP, degrees. */
         public double startAngleDeg = 0;
+    }
+
+    /**
+     * A USB webcam, plugged into the Control Hub's USB port (not a hub port). Measure these on the real robot.
+     *
+     * <p>Seen from above like the turret: + forward, + left, angles counter-clockwise positive, 0 = straight ahead.
+     * On a turret, the offsets and heading are measured from the turret's pivot and its 0, and the camera turns with it.
+     */
+    public static final class Camera {
+        /** What it is, e.g. "Logitech C270" or "goBILDA USB camera". */
+        public String model = "USB webcam";
+        /**
+         * The webcam's serial number, from the Driver Hub configuration (Configure Robot, then the webcam).
+         * The generated configuration file lists the webcam only when this is set.
+         */
+        public String serialNumber;
+        /** A turret mechanism the camera is mounted on, or null for a camera fixed to the chassis. */
+        public String turret;
+        /** Lens position, inches: + forward of the robot's center (or the turret's pivot). */
+        public double offsetXIn = 0;
+        /** Lens position, inches: + left of the robot's center (or the turret's pivot). */
+        public double offsetYIn = 0;
+        /** Lens height above the floor, inches. */
+        public double heightIn = 8;
+        /** Which way it looks, degrees: 0 = straight ahead, 90 = left, 180 = backwards. */
+        public double headingDeg = 0;
+        /** Tilt, degrees: 0 = level, + up, - down. */
+        public double pitchDeg = 0;
+        /** Horizontal field of view from the spec sheet, degrees (Logitech C270 about 60, C920 about 70). */
+        public double fovDeg = 60;
+        /** Image size the code asks for, pixels. */
+        public int widthPx = 640;
+        public int heightPx = 480;
     }
 
     /**
