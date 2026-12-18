@@ -232,9 +232,52 @@ In BIOBUZZ the AprilTags are on the HIVES. Each group of tags (a *cluster*) repo
 CELL opening, so they are good for aiming. They move with the HIVE, so they can't tell the robot
 where it is on the field.
 
+### AprilTags in the simulator
+
+Robot code that uses the FTC SDK 12 vision classes runs unchanged. The simulator works out what the webcam would
+see from where the robot, its camera and the HIVES are, and the `AprilTagProcessor` returns the same detections the
+robot would get:
+
+```java
+WebcamName webcam = hardwareMap.get(WebcamName.class, "Webcam 1");
+AprilTagProcessor tags = new AprilTagProcessor.Builder().build();   // BIOBUZZ library by default
+VisionPortal portal = VisionPortal.easyCreateWithDefaults(webcam, tags);
+
+for (AprilTagDetection d : tags.getDetections()) {
+    if (d instanceof AprilTagClusterDetection c) {
+        telemetry.addData(c.metadata.name, "%.0f in away, %.0f° to turn (%d%% of the tags)",
+                c.ftcPose.range, c.ftcPose.bearing, c.percentClusterFound);
+    }
+}
+```
+
+What it models:
+
+- **Where the tags are.** Four 3.25 in tags under each CELL, on the CELL's outer end, exactly as the SDK's tag
+  library lists them: RED SCORING 30–33, RED AUDIENCE 34–37, BLUE AUDIENCE 38–41, BLUE SCORING 42–45. The cluster's
+  origin is the centre of the CELL opening, so `ftcPose` points at the opening. They tilt with the HIVE: the up CELL's
+  face leans back about 24°, and when the HIVE TIPS the clusters move.
+- **What the webcam sees.** A pinhole lens with the profile's `fovDeg`, `widthPx` and `heightPx` (or the size given
+  to `setCameraResolution`). A tag counts when all of it is in the picture, it faces the camera (less than 70° off
+  square) and each side is at least 12 pixels long. With a C920 (70°, 640 × 480) that is up to about 10 ft away.
+- **The detections.** One `AprilTagClusterDetection` per cluster with at least one tag in view, with
+  `percentClusterFound`, `ftcPose` (x, y, z, yaw, pitch, roll, range, bearing, elevation) and `rawPose`, in the
+  units set with `setOutputUnits`. A tag missing from the processor's tag library comes back as an
+  `AprilTagSingleDetection` without a pose, as on the robot. About 30 frames a second; `getFreshDetections()` returns
+  null until a new frame.
+- **Streaming.** `stopStreaming()`, `resumeStreaming()`, `setProcessorEnabled()` and `close()` work.
+
+Not modelled: noise and motion blur (poses are exact), robots or game pieces blocking the view, camera controls
+(exposure, gain, focus), the live camera picture, phone cameras, and OpenCV processors other than AprilTags (they are
+accepted and get no frames). As on the robot, `robotPose` isn't a field position: BIOBUZZ tags move with the HIVES.
+
+Check on the real field: which end of each HIVE faces the audience (`audienceCell` in `field/field.json`, default -1:
+the CELL toward smaller y) and whether the CELL openings line up with the pivot (the down CELL is placed as far below
+the pivot as the up CELL is above it).
+
 ### Limits (for now)
 
-- The simulator gives the code a webcam by that name, but it doesn't see AprilTags yet.
+- No camera picture yet: FTC Dashboard's camera view is next.
 - A Limelight isn't supported yet.
 
 ## Game pieces

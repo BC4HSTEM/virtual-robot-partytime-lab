@@ -132,10 +132,13 @@ sourceSets {
             srcDirs = ["$vr/Controller/src", 'src/sdk-compat/java', 'src/dashboard-compat/java', teamCodeDir, 'src/main/java']
             labTeamCodeExcludes.keySet().each { exclude it }
             // virtual_robot files replaced by src/dashboard-compat (FTC Dashboard's real engine comes from its core library)
+            // and by src/sdk-compat (the vision API)
             def upstreamSrc = file("$vr/Controller/src").toPath()
             def replaced = ['android/content/Context.java', 'android/util/Log.java',
                             'com/acmerobotics/dashboard/FtcDashboard.java', 'com/acmerobotics/dashboard/config/Config.java',
-                            'com/acmerobotics/dashboard/telemetry/TelemetryPacket.java', 'com/acmerobotics/dashboard/canvas/']
+                            'com/acmerobotics/dashboard/telemetry/TelemetryPacket.java', 'com/acmerobotics/dashboard/canvas/',
+                            // replaced by src/sdk-compat: the SDK 12 vision API, with simulated AprilTags
+                            'org/firstinspires/ftc/vision/VisionPortal.java', 'org/firstinspires/ftc/vision/apriltag/']
             exclude { e -> e.file.toPath().startsWith(upstreamSrc) && replaced.any { r -> r.endsWith('/') ? e.relativePath.pathString.startsWith(r) : e.relativePath.pathString == r } }
         }
         resources {

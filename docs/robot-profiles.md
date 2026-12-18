@@ -202,7 +202,7 @@ doesn't use ports, so TeamCode still finds devices by name.
 | Game pieces | on the field, intake, feeder, gate, launch and flight. See [Mechanisms](mechanisms.md#game-pieces) |
 | LEDs (REV Blinkin) | a ring on the robot: the pattern the code sets, or the Blinkin's idle pattern. See [Mechanisms](mechanisms.md#leds-rev-blinkin) |
 | Turret | turns with its motor through its gearing, encoder counts like the robot's, stalls at its hard stops, drawn on the robot and aims the launcher. See [Mechanisms](mechanisms.md#turret) |
-| Camera (USB webcam) | the hardware name works (`hardwareMap.get(WebcamName.class, ...)`) and the mount is checked. It doesn't see AprilTags yet. See [Mechanisms](mechanisms.md#camera) |
+| Camera (USB webcam) | the hardware name works (`hardwareMap.get(WebcamName.class, ...)`), the mount is checked, and a `VisionPortal` with an `AprilTagProcessor` sees the HIVE AprilTag clusters. See [Mechanisms](mechanisms.md#apriltags-in-the-simulator) |
 | HIVES and scoring | from `field/field.json`: HIVES you can shoot into and TIP, a match clock and the score. See [Mechanisms](mechanisms.md#hives-and-scoring) |
 | Other mechanisms | generic: motors have encoders and velocity control, CR servos spin |
 

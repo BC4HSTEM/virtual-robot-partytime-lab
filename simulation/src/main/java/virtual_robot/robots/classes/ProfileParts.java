@@ -17,6 +17,7 @@ import javafx.scene.text.Text;
 import org.bc4hstem.lab.balls.BallSim;
 import org.bc4hstem.lab.balls.FieldSetup;
 import org.bc4hstem.lab.field.FieldFrame;
+import org.bc4hstem.lab.game.Hive;
 import org.bc4hstem.lab.mechanisms.LabTelemetry;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelModel;
 import org.bc4hstem.lab.mechanisms.flywheel.FlywheelMotor;
@@ -27,6 +28,7 @@ import org.bc4hstem.lab.mechanisms.turret.TurretMotor;
 import org.bc4hstem.lab.mechanisms.turret.TurretView;
 import org.bc4hstem.lab.profile.ProfileLoader;
 import org.bc4hstem.lab.profile.RobotProfile;
+import org.bc4hstem.lab.vision.LabWebcam;
 import org.dyn4j.dynamics.Body;
 import org.dyn4j.geometry.Transform;
 import org.dyn4j.geometry.Vector2;
@@ -90,6 +92,8 @@ final class ProfileParts {
     private final List<TurretMotor> turrets = new ArrayList<>();
     private TurretView turretView;   // the first turret, drawn on the robot
     private BallSim balls;
+    /** Where the robot is, Pedro inches and radians CCW from +x, for the camera; null before the first step. */
+    private volatile double[] robotPedroPose;
 
     ProfileParts(RobotProfile p, VirtualRobotController controller) {
         this.p = p;
@@ -192,9 +196,9 @@ final class ProfileParts {
                             turrets.size() > 1 ? " (only the first turret is drawn)" : "");
                 }
                 case "camera" -> {
-                    hw.put(m.name, new org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName());
                     RobotProfile.Camera c = m.camera == null ? new RobotProfile.Camera() : m.camera;
-                    System.out.printf("Partytime lab: %s is a camera (%s), %.0f° view%s; the simulator doesn't see AprilTags yet%n",
+                    hw.put(m.name, new LabWebcam(m.name, c, () -> cameraScene(c)));
+                    System.out.printf("Partytime lab: %s is a camera (%s), %.0f° view%s; a VisionPortal on it sees the HIVE AprilTags%n",
                             m.name, c.model == null ? "USB webcam" : c.model, c.fovDeg, c.turret == null ? "" : ", on turret " + c.turret);
                 }
                 default -> throw new IllegalStateException("validated profile has unknown mechanism type " + m.type);
@@ -260,8 +264,25 @@ final class ProfileParts {
         return sim;
     }
 
+    /** What a camera sees from: the robot's pose now, its turret (if the camera rides on one) and the HIVES. */
+    private LabWebcam.Scene cameraScene(RobotProfile.Camera c) {
+        double[] pose = robotPedroPose;
+        if (pose == null) return null;
+        double turretDeg = 0, turretX = 0, turretY = 0;
+        if (c.turret != null && mechanismsByName.get(c.turret) instanceof TurretMotor t) {
+            turretDeg = t.angleDeg();
+            turretX = t.model().offsetXIn();
+            turretY = t.model().offsetYIn();
+        }
+        List<Hive> hives = balls == null ? List.of() : balls.game().hives();
+        return new LabWebcam.Scene(pose[0], pose[1], pose[2], turretDeg, turretX, turretY, hives);
+    }
+
     /** Mechanisms, feeder and game pieces, after the drivetrain has moved the robot. */
     void update(double millis, double xPixels, double yPixels, double headingRadians, Body chassisBody, double botWidthPixels) {
+        // simulator pixels (centre 0, heading 0 = up the screen) to Pedro inches (origin bottom-left, heading 0 = +x)
+        robotPedroPose = new double[]{xPixels / VirtualField.PIXELS_PER_INCH + 72, yPixels / VirtualField.PIXELS_PER_INCH + 72,
+                headingRadians + Math.PI / 2};
         RobotProfile.Balls cfg = p.balls;
         HardwareDevice feeder = cfg == null || cfg.feeder == null ? null : mechanismsByName.get(cfg.feeder);
         for (DcMotorExImpl motor : mechanismMotors) {
