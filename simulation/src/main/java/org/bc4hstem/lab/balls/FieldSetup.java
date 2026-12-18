@@ -91,6 +91,11 @@ public final class FieldSetup {
         public String cellAxis = "y";
         /** Which CELL is up at the start: -1 = the one toward smaller x (or y), +1 = toward larger. */
         public int upCell = -1;
+        /**
+         * Which CELL is nearer the audience: -1 or +1 like {@code upCell}. Its AprilTags are the AUDIENCE cluster
+         * (red 34–37, blue 38–41); the other CELL's are the SCORING cluster (red 30–33, blue 42–45). Check on the field.
+         */
+        public int audienceCell = -1;
 
         public Hive() { }
 

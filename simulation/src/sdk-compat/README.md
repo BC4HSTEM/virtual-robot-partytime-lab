@@ -9,3 +9,13 @@ Rules:
 - Never change virtual_robot itself (third_party/). Add the class here instead.
 - If a class can't be faithfully stood in, exclude the robot file in the season's `lab-config.gradle`
   with a reason.
+
+## What's here
+
+- `org/firstinspires/ftc/vision/`: the SDK 12 vision API. `VisionPortal` and `apriltag/AprilTagProcessor` keep the
+  real public API but are built on the simulator's webcam (`org.bc4hstem.lab.vision`), so the AprilTag processor
+  reports the HIVE tag clusters from where the robot is. The tag library, metadata, pose and detection classes are
+  copied unchanged from the SDK. These replace virtual_robot's stubs (listed in `simulation/build.gradle`).
+- `android/util/Size`, `navigation/Position`, `navigation/Pose3D`, `hardware/camera/BuiltinCameraDirection` and
+  `hardware/camera/controls/CameraControl`: what the vision API needs from the SDK and Android.
+- `BlocksOpModeCompanion`: see its Javadoc.

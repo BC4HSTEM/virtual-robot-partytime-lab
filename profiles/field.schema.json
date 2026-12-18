@@ -165,6 +165,14 @@
               ],
               "default": -1,
               "description": "Which CELL is up at the start: -1 toward smaller x (or y), 1 toward larger"
+            },
+            "audienceCell": {
+              "enum": [
+                -1,
+                1
+              ],
+              "default": -1,
+              "description": "Which CELL is nearer the audience: its AprilTags are the AUDIENCE cluster (red 34-37, blue 38-41), the other CELL's the SCORING cluster (red 30-33, blue 42-45). Check on the field"
             }
           }
         },
@@ -203,6 +211,14 @@
               ],
               "default": 1,
               "description": "Which CELL is up at the start: -1 toward smaller x (or y), 1 toward larger"
+            },
+            "audienceCell": {
+              "enum": [
+                -1,
+                1
+              ],
+              "default": -1,
+              "description": "Which CELL is nearer the audience: its AprilTags are the AUDIENCE cluster (red 34-37, blue 38-41), the other CELL's the SCORING cluster (red 30-33, blue 42-45). Check on the field"
             }
           }
         },

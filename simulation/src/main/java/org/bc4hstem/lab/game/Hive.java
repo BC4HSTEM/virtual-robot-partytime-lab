@@ -17,6 +17,7 @@ public final class Hive {
     private final double x, y;
     private final boolean alongX;
     private final int startUp;
+    private final int audienceCell;
 
     private int up;              // -1 or +1: which CELL is up now
     private int pollen, nectar;  // in the upward CELL (the downward CELL is always empty: things fall out)
@@ -29,6 +30,7 @@ public final class Hive {
         this.y = where.y;
         this.alongX = !"y".equals(where.cellAxis);
         this.startUp = where.upCell >= 0 ? 1 : -1;
+        this.audienceCell = where.audienceCell >= 0 ? 1 : -1;
         reset();
     }
 
@@ -47,6 +49,9 @@ public final class Hive {
     public double y() { return y; }
 
     public boolean cellsAlongX() { return alongX; }
+
+    /** -1 or +1: the CELL nearer the audience (its AprilTags are the AUDIENCE cluster). */
+    public int audienceCell() { return audienceCell; }
 
     public FieldSetup.Hives config() { return cfg; }
 
