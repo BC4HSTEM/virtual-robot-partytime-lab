@@ -7,8 +7,10 @@ to find there:
 
 - `android.*`: where their web pages live (`AssetManager`, read from a folder the build unpacks),
   their on/off switch (`SharedPreferences`, in memory), and screen widgets they never show here.
+  `Bitmap` is backed by a desktop image, so FTC Dashboard's camera view can send JPEG frames.
 - `com.qualcomm.*`, `org.firstinspires.*`: the OpMode manager. When a dashboard presses INIT,
-  START or STOP, the simulator window does the same thing (`SimOpModes`).
+  START or STOP, the simulator window does the same thing (`SimOpModes`). `Continuation` and
+  `ContinuationResult` run their code right away (there are no handler threads on the desktop).
 - `dev.frozenmilk.*`: the Sloth class scanner Panels plugins use on the robot. Here the lab does
   the scan and calls the plugins directly, so these are empty shapes.
 - `android/content/Context.java` and `android/util/Log.java` replace virtual_robot's own copies

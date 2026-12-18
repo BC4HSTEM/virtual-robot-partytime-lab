@@ -268,16 +268,43 @@ What it models:
 - **Streaming.** `stopStreaming()`, `resumeStreaming()`, `setProcessorEnabled()` and `close()` work.
 
 Not modelled: noise and motion blur (poses are exact), robots or game pieces blocking the view, camera controls
-(exposure, gain, focus), the live camera picture, phone cameras, and OpenCV processors other than AprilTags (they are
-accepted and get no frames). As on the robot, `robotPose` isn't a field position: BIOBUZZ tags move with the HIVES.
+(exposure, gain, focus), phone cameras, and OpenCV processors other than AprilTags (they are accepted and get no
+frames). As on the robot, `robotPose` isn't a field position: BIOBUZZ tags move with the HIVES.
 
 Check on the real field: which end of each HIVE faces the audience (`audienceCell` in `field/field.json`, default -1:
 the CELL toward smaller y) and whether the CELL openings line up with the pivot (the down CELL is placed as far below
 the pivot as the up CELL is above it).
 
+### The camera view in FTC Dashboard
+
+![FTC Dashboard's camera view in the simulator: the red AUDIENCE tags, outlined](assets/sim-camera-view.png)
+
+As on the robot, a `VisionPortal` can stream to FTC Dashboard's **Camera** view
+(http://localhost:8080/dash while the simulator runs):
+
+```java
+FtcDashboard.getInstance().startCameraStream(portal, 0);   // 0: as fast as it can (the simulator draws up to 15 a second)
+```
+
+The simulator draws what the webcam sees: the tiles, each HIVE and its tag panels. The tags the processor detects
+get a green outline and their ID, like the robot's live view (`portal.stopLiveView()` hides them). It is a sketch,
+not a photo: the tags are look-alikes (the detections come from the geometry, not from reading the picture) and
+there are no robots, walls or game pieces. It is still the quickest way to see whether the camera is pointing where
+you think it is.
+
+### Saving a picture for the notebook
+
+```java
+portal.saveNextFrameRaw("hive-check");   // VisionPortal-hive-check.png, without the outlines
+```
+
+On the robot the picture goes to the Control Hub's `/sdcard`. In the simulator it goes to **Pictures/Partytime lab**
+in your home folder (choose another folder with `-Plab.snapshotsDir=<folder>`). To put one in the notebook, open
+ShopTalk, make a note and add the picture with **Library**. A mentor approves each picture before it goes on the
+team website or into the Canva notebook.
+
 ### Limits (for now)
 
-- No camera picture yet: FTC Dashboard's camera view is next.
 - A Limelight isn't supported yet.
 
 ## Game pieces

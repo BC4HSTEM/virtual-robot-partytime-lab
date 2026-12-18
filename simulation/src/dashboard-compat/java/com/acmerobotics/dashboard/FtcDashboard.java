@@ -10,8 +10,9 @@
  *                                             computer already uses 8000, a free port is picked and
  *                                             the page is told about it)
  *
- * Telemetry, the field drawing, @Config values and the OpMode buttons work as on the robot. Not here:
- * camera streams, gamepads from the browser, hardware-config editing and the battery reading.
+ * Telemetry, the field drawing, @Config values, the OpMode buttons and the camera view work as on the robot.
+ * The camera view shows the simulator's drawing of what the webcam sees (startCameraStream(visionPortal, 0)).
+ * Not here: gamepads from the browser, Limelight streams, hardware-config editing and the battery reading.
  * The telemetry adapter and message handling follow the robot version (FtcDashboard.java, 0.6.0).
  */
 package com.acmerobotics.dashboard;
@@ -23,19 +24,26 @@ import com.acmerobotics.dashboard.config.variable.CustomVariable;
 import com.acmerobotics.dashboard.message.Message;
 import com.acmerobotics.dashboard.message.redux.InitOpMode;
 import com.acmerobotics.dashboard.message.redux.ReceiveOpModeList;
+import com.acmerobotics.dashboard.message.redux.ReceiveImage;
 import com.acmerobotics.dashboard.message.redux.ReceiveRobotStatus;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerNotifier;
+import android.graphics.Bitmap;
+import android.util.Base64;
 import fi.iki.elonen.NanoHTTPD;
 import fi.iki.elonen.NanoWSD;
 import org.bc4hstem.lab.dashboards.LabClasses;
 import org.bc4hstem.lab.dashboards.SimOpModes;
 import org.firstinspires.ftc.robotcore.external.Func;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.function.Consumer;
+import org.firstinspires.ftc.robotcore.external.function.Continuation;
+import org.firstinspires.ftc.robotcore.external.stream.CameraStreamSource;
 import org.firstinspires.ftc.robotcore.internal.opmode.OpModeMeta;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -130,14 +138,68 @@ public class FtcDashboard implements OpModeManagerNotifier.Notifications {
 
     public void removeConfigVariable(String category, String name) { core.removeConfigVariable(category, name); }
 
-    /** No cameras in the simulator: accepted and ignored, so robot code still runs. */
-    public void startCameraStream(Object source, double maxFps) { }
+    // ---- Camera view (as on the robot: FtcDashboard.java 0.6.0, CameraStreamRunnable) ----------
 
-    public void stopCameraStream() { }
+    private static final int DEFAULT_IMAGE_QUALITY = 50; // 0-100
+    /** With maxFps 0 the robot sends as fast as it can; the simulator draws at most this many a second. */
+    private static final double SIM_MAX_FPS = 15;
+    private volatile int imageQuality = DEFAULT_IMAGE_QUALITY;
+    private Thread cameraStream;
 
-    public int getImageQuality() { return 50; }
+    /** Sends one picture to the camera view. Stops the active stream if running. */
+    public void sendImage(Bitmap bitmap) {
+        if (!core.enabled) return;
+        stopCameraStream();
+        core.sendAll(new ReceiveImage(bitmapToJpegString(bitmap, imageQuality)));
+    }
 
-    public void setImageQuality(int quality) { }
+    /** Sends camera frames to the camera view, at most {@code maxFps} a second (0: as fast as the simulator draws). */
+    public synchronized void startCameraStream(CameraStreamSource source, double maxFps) {
+        if (!core.enabled) return;
+        stopCameraStream();
+        double fps = maxFps <= 0 ? SIM_MAX_FPS : Math.min(maxFps, SIM_MAX_FPS);
+        cameraStream = new Thread(() -> streamFrames(source, fps), "camera stream");
+        cameraStream.setDaemon(true);
+        cameraStream.start();
+    }
+
+    /** Stops the camera stream (the page keeps showing the last picture). */
+    public synchronized void stopCameraStream() {
+        if (cameraStream != null) {
+            cameraStream.interrupt();
+            cameraStream = null;
+        }
+    }
+
+    public int getImageQuality() { return imageQuality; }
+
+    public void setImageQuality(int quality) { imageQuality = quality; }
+
+    private void streamFrames(CameraStreamSource source, double maxFps) {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                long timestamp = System.currentTimeMillis();
+                if (core.clientCount() == 0) {
+                    Thread.sleep(250);
+                    continue;
+                }
+                source.getFrameBitmap(Continuation.createTrivial(
+                        (Consumer<Bitmap>) value -> core.sendAll(new ReceiveImage(bitmapToJpegString(value, imageQuality)))));
+                Thread.sleep(Math.max((long) (1000 / maxFps - (System.currentTimeMillis() - timestamp)), 0));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException e) {
+                System.out.println("Partytime lab: FTC Dashboard camera stream stopped: " + e);
+                return;
+            }
+        }
+    }
+
+    private static String bitmapToJpegString(Bitmap bitmap, int quality) {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, outputStream);
+        return Base64.encodeToString(outputStream.toByteArray(), Base64.DEFAULT);
+    }
 
     // ---- OpMode lifecycle (from the simulator window) ---------------------------------------
 
@@ -149,6 +211,7 @@ public class FtcDashboard implements OpModeManagerNotifier.Notifications {
 
     @Override
     public void onOpModePostStop(OpMode opMode) {
+        stopCameraStream();   // the OpMode's VisionPortal is closed now; the page keeps the last picture
         List<String[]> remove;
         synchronized (varsToRemove) { remove = new ArrayList<>(varsToRemove); varsToRemove.clear(); }
         for (String[] v : remove) {

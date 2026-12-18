@@ -32,27 +32,36 @@
  */
 
 /*
- * Modified for the Partytime lab simulator: the same public API as FTC SDK 12.0.0 (except that it isn't a
- * CameraStreamSource yet: no picture to stream), built on the simulator's webcam. Processors made by the SDK
- * classes here (the AprilTag processor) see the HIVE AprilTags; any other processor is attached but gets no
- * frames. See src/sdk-compat/README.md.
+ * Modified for the Partytime lab simulator: the same public API as FTC SDK 12.0.0, built on the simulator's
+ * webcam. Processors made by the SDK classes here (the AprilTag processor) see the HIVE AprilTags; any other
+ * processor is attached but gets no frames. As on the robot it is a CameraStreamSource, so
+ * FtcDashboard.getInstance().startCameraStream(portal, 0) shows a drawing of what the camera sees, and
+ * saveNextFrameRaw saves one as a PNG. See src/sdk-compat/README.md.
  */
 
 package org.firstinspires.ftc.vision;
 
+import android.graphics.Bitmap;
 import android.util.Size;
 
 import org.bc4hstem.lab.vision.LabWebcam;
+import org.bc4hstem.lab.vision.SimCamera;
+import org.bc4hstem.lab.vision.SimCameraView;
+import org.bc4hstem.lab.vision.SimSnapshots;
 import org.bc4hstem.lab.vision.SimVisionProcessor;
+import org.firstinspires.ftc.robotcore.external.function.Consumer;
+import org.firstinspires.ftc.robotcore.external.function.Continuation;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.CameraName;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.CameraControl;
+import org.firstinspires.ftc.robotcore.external.stream.CameraStreamSource;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
-public abstract class VisionPortal
+public abstract class VisionPortal implements CameraStreamSource
 {
     public static final int DEFAULT_VIEW_CONTAINER_ID = 0;
 
@@ -197,7 +206,10 @@ public abstract class VisionPortal
 
     public abstract CameraState getCameraState();
 
-    /** Does nothing: the simulator has no pictures. */
+    /**
+     * Saves the next frame, without the processors' drawings, as VisionPortal-&lt;filename&gt;.png. On the robot that
+     * is in /sdcard; in the simulator it is in the folder {@link org.bc4hstem.lab.vision.SimSnapshots#folder()}.
+     */
     public abstract void saveNextFrameRaw(String filename);
 
     public abstract void stopStreaming();
@@ -228,6 +240,7 @@ public abstract class VisionPortal
         private final int width, height;
         private LabWebcam camera;
         private CameraState state;
+        private boolean liveView = true;
 
         SimVisionPortal(LabWebcam camera, int width, int height, List<VisionProcessor> processors, boolean start, Runnable onClose)
         {
@@ -283,7 +296,39 @@ public abstract class VisionPortal
         public synchronized CameraState getCameraState() { return state; }
 
         @Override
-        public void saveNextFrameRaw(String filename) { }
+        public void saveNextFrameRaw(String filename)
+        {
+            BufferedImage frame = frame(false);
+            if (frame != null) SimSnapshots.save(frame, "VisionPortal-" + filename + ".png");
+        }
+
+        /** What the camera sees now, or null before the robot is on the field or when not streaming. */
+        private BufferedImage frame(boolean annotate)
+        {
+            LabWebcam cam;
+            boolean annotations;
+            synchronized (this)
+            {
+                if (state != CameraState.STREAMING) return null;
+                cam = camera;
+                annotations = annotate && liveView && processors.stream().anyMatch(p -> !disabled.contains(p));
+            }
+            SimCamera.Pose lens = cam.lensPose();
+            LabWebcam.Scene scene = cam.scene();
+            if (lens == null || scene == null) return null;
+            SimCamera.Intrinsics k = SimCamera.Intrinsics.fromFov(cam.mount().fovDeg, width, height);
+            return SimCameraView.render(lens, k, scene.hives(), annotations, cam.name() + " · simulated");
+        }
+
+        /** FTC Dashboard's camera view asks for frames here. Before streaming starts it gets a grey picture. */
+        @Override
+        public void getFrameBitmap(Continuation<? extends Consumer<Bitmap>> continuation)
+        {
+            BufferedImage frame = frame(true);
+            if (frame == null) frame = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+            Bitmap bitmap = Bitmap.wrap(frame);
+            continuation.dispatch(consumer -> consumer.accept(bitmap));
+        }
 
         @Override
         public synchronized void stopStreaming()
@@ -299,11 +344,12 @@ public abstract class VisionPortal
             updateRunning();
         }
 
+        /** Stops the processors' drawings on the Dashboard picture (there is no Driver Station screen here). */
         @Override
-        public void stopLiveView() { }
+        public synchronized void stopLiveView() { liveView = false; }
 
         @Override
-        public void resumeLiveView() { }
+        public synchronized void resumeLiveView() { liveView = true; }
 
         @Override
         public synchronized float getFps() { return state == CameraState.STREAMING ? 30f : 0f; }

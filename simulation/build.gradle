@@ -138,7 +138,8 @@ sourceSets {
                             'com/acmerobotics/dashboard/FtcDashboard.java', 'com/acmerobotics/dashboard/config/Config.java',
                             'com/acmerobotics/dashboard/telemetry/TelemetryPacket.java', 'com/acmerobotics/dashboard/canvas/',
                             // replaced by src/sdk-compat: the SDK 12 vision API, with simulated AprilTags
-                            'org/firstinspires/ftc/vision/VisionPortal.java', 'org/firstinspires/ftc/vision/apriltag/']
+                            'org/firstinspires/ftc/vision/VisionPortal.java',
+                            'org/firstinspires/ftc/robotcore/external/stream/CameraStreamSource.java', 'org/firstinspires/ftc/vision/apriltag/']
             exclude { e -> e.file.toPath().startsWith(upstreamSrc) && replaced.any { r -> r.endsWith('/') ? e.relativePath.pathString.startsWith(r) : e.relativePath.pathString == r } }
         }
         resources {
@@ -175,7 +176,8 @@ tasks.named('run') {
     // FTC Dashboard and Panels web pages (unpacked by unpackDashboards). -Plab.dashboards=off skips both.
     dependsOn 'unpackDashboards'
     systemProperty 'lab.dashboards.assets', dashboardsDir.get().dir('assets').asFile.absolutePath
-    ['lab.dashboards', 'lab.dashboards.log'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
+    // Optional: -Plab.snapshotsDir=<folder> for VisionPortal.saveNextFrameRaw pictures (default: Pictures/Partytime lab).
+    ['lab.dashboards', 'lab.dashboards.log', 'lab.snapshotsDir'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
     // Gamepads: on-screen by default. -Plab.gamepad=real drives with plugged-in or Bluetooth controllers.
     systemProperty 'lab.gamepad', findProperty('lab.gamepad') ?: 'virtual'
     // Optional: -Plab.autoInit="OpMode name" picks that OpMode and presses INIT (CI smoke tests use this).
