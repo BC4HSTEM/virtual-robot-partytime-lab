@@ -15,6 +15,28 @@ Each season repo (`bc4hstem-<YYYY>-<YYYY>-<game>`) includes this lab, so student
 
 From a terminal: `./gradlew :Simulation:run` (real controllers: `./gradlew :Simulation:run -Plab.gamepad=real`)
 
+**`third_party/virtual_robot` is empty, or Gradle sync fails in it?** The folder is a submodule, and a clone without
+`--recurse-submodules` leaves it empty. Gradle sync never fills it. Run this once in the repo folder, then sync again:
+
+```sh
+git submodule update --init --recursive
+```
+
+`git submodule status` should then list `third_party/virtual_robot` with no `-` in front.
+
+## Shipping a lab change
+
+A change here reaches students only after three steps, in this order:
+
+1. **`third_party/virtual_robot` first.** If you changed files inside it (for example a new motor in `MotorType.java`),
+   commit there and push its `master` to BC4HSTEM/virtual_robot.
+2. **Then this repo.** Commit here, which records the new `third_party/virtual_robot` commit, and push `main`.
+   Pushing this repo first would point everyone at a `virtual_robot` commit GitHub doesn't have, and their
+   `git submodule update` would fail.
+3. **Then each season repo.** A season repo's `lab/` folder stays at the lab commit it was given; Gradle sync
+   doesn't move it. Bring the new lab in with a pull request into the season repo's `main`, then sync `main` into
+   each bot branch. The steps are in the season repo's `docs/branching.md`, "Updating the simulator".
+
 > Student setup, SourceTree and branching guides live in each season repo's `docs/` folder. The Workbench is in [Robot profiles](docs/robot-profiles.md).
 
 - [Robot profiles: describe your robot to the simulator](docs/robot-profiles.md)
