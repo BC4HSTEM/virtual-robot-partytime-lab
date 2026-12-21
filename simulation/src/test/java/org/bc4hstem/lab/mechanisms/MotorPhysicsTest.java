@@ -20,4 +20,16 @@ class MotorPhysicsTest {
         assertEquals(1425.1, MotorType.Gobilda509.TICKS_PER_ROTATION, 1e-9);
         assertEquals(50.9, MotorType.Gobilda509.GEARING, 1e-9);
     }
+
+    /** goBILDA 5203-2402-0001 spec sheet: 6000 RPM, 1.47 kg·cm stall, 9.2 A stall, 0.25 A free, 28 PPR. */
+    @Test
+    void gobildaOneToOneMatchesItsSpecSheet() {
+        MotorPhysics m = MotorPhysics.of(MotorType.GobildaOneToOne);
+        assertNotNull(m, "launchers need a spec sheet for GobildaOneToOne");
+        assertEquals(6000, m.freeRpm(), 1e-9);
+        assertEquals(1.47 * 0.0980665, m.stallTorqueNm(), 0.001, "1.47 kg·cm in N·m");
+        assertEquals(9.2, m.stallCurrentA(), 1e-9);
+        assertEquals(28, MotorType.GobildaOneToOne.TICKS_PER_ROTATION, 1e-9);
+        assertEquals(6000, MotorType.GobildaOneToOne.MAX_RPM, 1e-9);
+    }
 }
