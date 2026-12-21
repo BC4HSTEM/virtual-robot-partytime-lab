@@ -19,6 +19,7 @@ public record MotorInfo(MotorType type, String realName, double ticksPerRev, dou
         return switch (t) {
             case Gobilda192 -> "goBILDA Yellow Jacket 19.2:1 (312 RPM)";
             case Gobilda137 -> "goBILDA Yellow Jacket 13.7:1 (435 RPM)";
+            case Gobilda509 -> "goBILDA Yellow Jacket 50.9:1 (117 RPM)";
             case RevUltraPlanetaryOneToOne -> "REV HD Hex / UltraPlanetary, no gearbox (6000 RPM)";
             case Neverest20 -> "AndyMark NeveRest 20";
             case NeverestOrbital20 -> "AndyMark NeveRest Orbital 20";

@@ -30,7 +30,7 @@ You can also do this in the Workbench. Pick **flywheel** in the mechanism's type
 
 | Field | Meaning | How to measure it |
 |---|---|---|
-| `motorType` | The motor | Today: `RevUltraPlanetaryOneToOne` (6000 RPM bare), `Gobilda192`, `Gobilda137` |
+| `motorType` | The motor | Today: `RevUltraPlanetaryOneToOne` (6000 RPM bare), `Gobilda192`, `Gobilda137`, `Gobilda509` (117 RPM) |
 | `gearRatio` | Motor turns per wheel turn | 1 = wheel on the motor shaft. 0.5 = geared up, so the wheel spins twice as fast |
 | `wheelDiameterMm` | Wheel diameter | Calipers |
 | `wheelMassG` | Everything that spins with the wheel: wheels, hubs, shaft, added weight | Kitchen scale, before you assemble |

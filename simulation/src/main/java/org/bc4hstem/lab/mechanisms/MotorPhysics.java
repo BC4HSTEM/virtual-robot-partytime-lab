@@ -40,6 +40,9 @@ public record MotorPhysics(String realName, double freeRpm, double stallTorqueNm
             // goBILDA 5203 Yellow Jacket 13.7:1: 18.7 kg·cm stall torque
             case Gobilda137 -> new MotorPhysics("goBILDA Yellow Jacket 13.7:1",
                     435, 1.83, 9.2, 0.25, BARE_ROTOR * 13.7 * 13.7);
+            // goBILDA 5203 Yellow Jacket 50.9:1 (5203-2402-0051): 68.4 kg·cm stall torque
+            case Gobilda509 -> new MotorPhysics("goBILDA Yellow Jacket 50.9:1",
+                    117, 6.71, 9.2, 0.25, BARE_ROTOR * 50.9 * 50.9);
             default -> null;
         };
     }

@@ -107,7 +107,7 @@
           "flywheel": {
             "type": "object",
             "additionalProperties": false,
-            "description": "For type flywheel (motor: RevUltraPlanetaryOneToOne, Gobilda192 or Gobilda137). Measure these on the real robot",
+            "description": "For type flywheel (motor: RevUltraPlanetaryOneToOne, Gobilda192, Gobilda137 or Gobilda509). Measure these on the real robot",
             "properties": {
               "gearRatio": { "type": "number", "exclusiveMinimum": 0, "maximum": 20, "default": 1, "description": "Motor turns per wheel turn: 1 = direct drive, 0.5 = wheel spins twice as fast" },
               "wheelDiameterMm": { "type": "number", "minimum": 20, "maximum": 300, "default": 96 },
@@ -172,8 +172,8 @@
     },
     "side": { "enum": ["front", "back", "left", "right"], "default": "front" },
     "motorType": {
-      "enum": ["Neverest40", "Neverest20", "NeverestOrbital20", "Neverest60", "Gobilda192", "Gobilda137", "RevUltraPlanetaryOneToOne"],
-      "description": "Simulator motor model. Gobilda192 = goBILDA 19.2:1 (312 RPM, 537.6 ticks/rev); RevUltraPlanetaryOneToOne = 6000 RPM bare (28 ticks/rev)"
+      "enum": ["Neverest40", "Neverest20", "NeverestOrbital20", "Neverest60", "Gobilda192", "Gobilda137", "Gobilda509", "RevUltraPlanetaryOneToOne"],
+      "description": "Simulator motor model. Gobilda192 = goBILDA 19.2:1 (312 RPM, 537.6 ticks/rev); Gobilda509 = goBILDA 50.9:1 (117 RPM, 1425.1 ticks/rev); RevUltraPlanetaryOneToOne = 6000 RPM bare (28 ticks/rev)"
     }
   }
 }
