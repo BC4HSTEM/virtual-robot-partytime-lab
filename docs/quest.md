@@ -7,8 +7,8 @@ command and learns where they are and what to do next:
 ./gradlew quest
 ```
 
-It builds the robot code and the simulator. Then **Garret the Carrot**, the team mascot, answers as the
-student's guide. The student is the hero of the story. Garret:
+It builds the robot code and the simulator. Then **Garrett the Carrot**, the team mascot, answers as the
+student's guide. The student is the hero of the story. Garrett:
 
 - names the student, the task and the quest's problem;
 - shows the plan as a checklist: the right branch, the files committed, up to date with the robot's main
@@ -17,7 +17,7 @@ student's guide. The student is the hero of the story. Garret:
 - ends with the quest's **Done when**.
 
 ```
-Garret the Carrot here, your quest guide.
+Garrett the Carrot here, your quest guide.
 
 Rae, you're on the task "Aim math" for the quest "Turret aims from the camera".
 
@@ -37,12 +37,12 @@ Done when: In the simulator the turret stays within 2 degrees of the CELL while 
 ```
 
 There's no AI in this command. It never changes the student's code or branches; it only fetches the robot's main
-branch so it can compare. Garret speaks even when the code doesn't compile: the compiler's errors come first, then
+branch so it can compare. Garrett speaks even when the code doesn't compile: the compiler's errors come first, then
 his checklist and next step.
 
 ## Next steps, in order
 
-Garret gives the first of these that applies:
+Garrett gives the first of these that applies:
 
 1. Not on a task branch (on main, or a detached HEAD): switch to the task's branch. On main he lists the open
    quests and their task branches.
@@ -76,13 +76,55 @@ a phone does. The session is kept in `~/.shoptalk/`, readable only by that compu
 ```
 
 No personal PIN is needed: the check only reads quests. It names the student who claimed the task, so it works
-when students swap computers. Without a link, or when ShopTalk can't be reached, Garret still checks the computer
+when students swap computers. Without a link, or when ShopTalk can't be reached, Garrett still checks the computer
 (branch, commits, builds) and says ShopTalk didn't answer.
 
-## For the AI coach
+## Ask Garrett: `./gradlew coach`
 
-Each run saves what it found to `build/quest/facts.json` in the lab project. The coach (Q3, step 2) reads the same
-facts, so the AI and the plain checks never disagree about where the student is.
+```sh
+./gradlew coach                                          # coach me on the next step
+./gradlew coach -Pask="why does the turret spin the other way?"
+./gradlew coach -Pask="why does the turret spin the other way?" -Phint=1   # start the hints over
+```
+
+It runs the quest check first. Then Garrett coaches with **one hint**, through Claude Code (`claude -p`) signed in with
+the team's account. No API key is kept anywhere.
+
+**A hint ladder, not answers.** Asking the same thing again on the same branch climbs one step:
+
+| Hint | Garrett gives |
+|---|---|
+| 1, a nudge | one good question back, or the idea to look up |
+| 2, a pointer | the file and method to look at, and what it does now versus Done when |
+| 3, a pattern | the idea as a small example somewhere else, or pseudocode. Never the student's code |
+
+After hint 3 he sends them to a mentor or the quest's reviewer. A compiler error gets the plain-words meaning of the
+**first** error and where it points.
+
+**Read-only by construction.** Claude Code runs with only its Read, Grep and Glob tools (`--tools Read,Grep,Glob
+--permission-mode dontAsk`), no MCP servers, project settings only, and no saved session. It can look at the code;
+it can't change a file or run a command. The student types every change.
+
+**What it sends:** the quest facts below (first names only), the student's question, and the branch's diff (up to
+400 lines). Claude Code may read other files in the repo while it answers. No audio, no photos.
+
+**The rules it follows** are in `simulation/src/quest/resources/org/bc4hstem/lab/quest/coach-prompt.md`: the student
+is the hero and Garrett is the guide. He never writes their code, never judges, stays on robots and code, answers in
+12 lines or fewer, and ends with one `Next:` line.
+
+**Set up** each dev computer once: install Claude Code and sign in with the team account. Without it, `coach` still
+runs the check and says the coach isn't set up. Settings in the season repo's `gradle.properties`:
+
+```properties
+# quest.guide=Garrett the Carrot     the guide's name, in the check and the coach
+# coach.model=sonnet                 Claude Code's model (default: its own default)
+# coach.prompt=docs/coach-prompt.md  your own rules instead of the built-in ones
+```
+
+## Facts for the coach
+
+Each run saves what it found to `build/quest/facts.json` in the lab project, with the compiler's first error lines.
+The coach reads the same facts, so the AI and the plain checks never disagree about where the student is.
 
 ## Code
 
@@ -92,6 +134,7 @@ facts, so the AI and the plain checks never disagree about where the student is.
 |---|---|
 | `QuestCheck` | Entry point: reads git and asks ShopTalk `GET /api/quests/for-branch` |
 | `Facts` | What the check found |
-| `Guide` | Garret's words: one story, one next step |
+| `Guide` | Garrett's words: one story, one next step |
 | `ShopTalk` | Joins once (`questLink`) and looks up branches |
 | `PartyTips` | The commit-msg hook's tips, for commits already made |
+| `Coach` | `./gradlew coach`: the hint ladder and the read-only `claude -p` call |

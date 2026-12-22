@@ -303,13 +303,17 @@ tasks.register('compatibilityReport') {
 }
 
 // ---- Quests (ShopTalk Quest) -------------------------------------------------------------------
-// ./gradlew quest      ->  builds the robot code and the simulator, then Garret the Carrot (the team's
+// ./gradlew quest      ->  builds the robot code and the simulator, then Garrett the Carrot (the team's
 //                          guide) says where you are on your quest and the one thing to do next.
+// ./gradlew coach      ->  the same, then Garrett coaches with one hint, through Claude Code (claude -p,
+//                          read-only). Ask something: ./gradlew coach -Pask="why does the turret spin the other way?"
+//                          Asking again climbs the hint ladder; -Phint=1 starts over.
 // ./gradlew questLink  ->  a mentor links this computer to ShopTalk once (types the team code).
 // Season gradle.properties:  shoptalk.url=https://...   quest.compile=both|robot|sim|off   quest.letters=PARTY
+//                            quest.guide=Garrett the Carrot   coach.model=(Claude Code's default)   coach.prompt=path
 // The checker is its own source set, so it still speaks when TeamCode doesn't compile.
 sourceSets {
-    quest { java { srcDirs = ['src/quest/java'] } }
+    quest { java { srcDirs = ['src/quest/java'] }; resources { srcDirs = ['src/quest/resources'] } }
 }
 dependencies {
     questImplementation 'com.google.code.gson:gson:2.13.2'
@@ -319,46 +323,82 @@ dependencies {
 def shoptalkUrl = (findProperty('shoptalk.url') ?: '').toString()
 def questCompile = (findProperty('quest.compile') ?: 'both').toString()
 def questLetters = (findProperty('quest.letters') ?: 'PARTY').toString()
+def questGuide = (findProperty('quest.guide') ?: 'Garrett the Carrot').toString()
 def robotProject = rootProject.findProject(':TeamCode')
 def robotCompileTask = robotProject && questCompile in ['both', 'robot'] ? ':TeamCode:compileDebugJavaWithJavac' : null
 def simCompiles = questCompile in ['both', 'sim']
-def questRequested = gradle.startParameter.taskNames.any { it == 'quest' || it.endsWith(':quest') }
+def asked = { String name -> gradle.startParameter.taskNames.any { it == name || it.endsWith(":${name}") } }
+def coachRequested = asked('coach')
+def questRequested = asked('quest') || coachRequested
+def questDir = layout.buildDirectory.dir('quest')
+// What the compilers print, so the coach can explain the first error (only while quest or coach runs).
+def compileLog = new StringBuffer()
+def captureCompileLog = { Task t ->
+    def listener = { CharSequence s -> compileLog.append(s) } as StandardOutputListener
+    t.logging.addStandardErrorListener(listener)
+    t.logging.addStandardOutputListener(listener)
+}
 
 def questCheck = tasks.register('questCheck', JavaExec) {
     group = 'lab'
-    description = 'Garret the Carrot: where you are on your quest and what to do next. Run ./gradlew quest.'
+    description = 'Garrett the Carrot: where you are on your quest and what to do next. Run ./gradlew quest.'
     classpath = sourceSets.quest.runtimeClasspath
     mainClass = 'org.bc4hstem.lab.quest.QuestCheck'
     outputs.upToDateWhen { false }
     def repo = rootProject.projectDir
-    def facts = layout.buildDirectory.file('quest/facts.json')
     def simTask = tasks.named('compileJava')
     doFirst {
         def state = { Task t -> t == null ? 'NONE' : t.state.failure ? 'FAILED' : t.state.executed ? 'OK' : 'NOT_RUN' }
         def robot = robotCompileTask ? state(gradle.taskGraph.allTasks.find { it.path == robotCompileTask }) : 'NONE'
         def sim = simCompiles ? state(simTask.get()) : 'NONE'
         if (robot == 'NONE' && robotCompileTask) robot = 'NOT_RUN'
-        args 'check', repo.absolutePath, shoptalkUrl, robot, sim, facts.get().asFile.absolutePath, questLetters
+        def dir = questDir.get().asFile
+        dir.mkdirs()
+        def log = new File(dir, 'compile.txt')
+        log.text = compileLog.toString()
+        args 'check', repo.absolutePath, shoptalkUrl, robot, sim, new File(dir, 'facts.json').absolutePath, questLetters, questGuide, log.absolutePath
     }
+}
+
+def questCoach = tasks.register('questCoach', JavaExec) {
+    group = 'lab'
+    description = 'Garrett the Carrot coaches with one hint (Claude Code, read-only). Run ./gradlew coach.'
+    classpath = sourceSets.quest.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.quest.Coach'
+    outputs.upToDateWhen { false }
+    def dir = questDir.get().asFile
+    def prompt = findProperty('coach.prompt') ? rootProject.file(findProperty('coach.prompt')).absolutePath : ''
+    args rootProject.projectDir.absolutePath, new File(dir, 'facts.json').absolutePath, new File(dir, 'coach-ladder.json').absolutePath,
+            questGuide, (findProperty('ask') ?: '').toString(), (findProperty('hint') ?: '').toString(),
+            (findProperty('coach.model') ?: '').toString(), prompt
 }
 
 tasks.register('quest') {
     group = 'lab'
-    description = 'Builds the robot code and the simulator, then Garret the Carrot says what to do next on your quest.'
+    description = 'Builds the robot code and the simulator, then Garrett the Carrot says what to do next on your quest.'
     if (robotCompileTask) dependsOn robotCompileTask
     if (simCompiles) dependsOn 'compileJava'
     finalizedBy questCheck
 }
 
-// Garret speaks even when a compile fails: each compile hands over to him when `quest` was asked for.
+tasks.register('coach') {
+    group = 'lab'
+    description = 'The quest check, then Garrett the Carrot coaches with one hint. Ask with -Pask="...".'
+    if (robotCompileTask) dependsOn robotCompileTask
+    if (simCompiles) dependsOn 'compileJava'
+    finalizedBy questCheck
+}
+
+// Garrett speaks even when a compile fails: each compile hands over to him when quest or coach was asked for.
 if (questRequested) {
     // The robot's own build first: that's the one that has to work on the robot.
-    if (simCompiles) tasks.named('compileJava') { finalizedBy questCheck; if (robotCompileTask) mustRunAfter robotCompileTask }
+    if (simCompiles) tasks.named('compileJava') { finalizedBy questCheck; if (robotCompileTask) mustRunAfter robotCompileTask; captureCompileLog(it) }
     if (robotCompileTask) {
         gradle.projectsEvaluated {
-            robotProject.tasks.matching { it.name == 'compileDebugJavaWithJavac' }.configureEach { finalizedBy questCheck }
+            robotProject.tasks.matching { it.name == 'compileDebugJavaWithJavac' }.configureEach { finalizedBy questCheck; captureCompileLog(it) }
         }
     }
+    if (coachRequested) questCheck.configure { finalizedBy questCoach }
 }
 
 tasks.register('questLink', JavaExec) {
