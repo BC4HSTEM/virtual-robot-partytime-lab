@@ -388,6 +388,9 @@ Name the two servos in the profile's `"balls"` section, or pick them under **Whe
 Left and right are the robot's own, also for an intake on the back. For an intake on the left or right side,
 "left" is the end nearer the front.
 
+The Workbench drawing shows both wheels at the ends of the intake bar, with their names and ports. The white
+arrow on each wheel's inner side shows the way that side must move to pull a piece in.
+
 The simulator draws each wheel at its end of the intake, turning the way it would on the robot, seen from above.
 **Green** means it pulls pieces in, **red** means it pushes them out, **grey** means stopped. If the wheels fight,
 or both push out while the intake motor pulls in, the console names the wheel to check:
