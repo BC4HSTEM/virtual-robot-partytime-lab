@@ -107,7 +107,8 @@ public class WorkbenchApp extends Application {
     private final TextField ballsCapacity = new TextField(), ballsPreload = new TextField(), ballsPerDeg = new TextField(),
             ballsAngle = new TextField(), ballsHeight = new TextField(), ballsIntakeWidth = new TextField(), ballsGateAt = new TextField();
     private final ComboBox<String> ballsIntake = new ComboBox<>(), ballsFeeder = new ComboBox<>(), ballsGate = new ComboBox<>(),
-            ballsLauncher = new ComboBox<>(), ballsTurret = new ComboBox<>(), ballsIntakeSide = new ComboBox<>(), ballsLaunchSide = new ComboBox<>(), ballsGateWay = new ComboBox<>();
+            ballsLauncher = new ComboBox<>(), ballsTurret = new ComboBox<>(), ballsIntakeSide = new ComboBox<>(), ballsLaunchSide = new ComboBox<>(), ballsGateWay = new ComboBox<>(),
+            ballsWheelLeft = new ComboBox<>(), ballsWheelRight = new ComboBox<>();
     private static final String NONE = "(none)";
 
     private final Canvas plot = new Canvas(700, 240);
@@ -277,7 +278,8 @@ public class WorkbenchApp extends Application {
         batteryField.textProperty().addListener(edit);
         ballsOn.selectedProperty().addListener(edit);
         for (TextField f : List.of(ballsCapacity, ballsPreload, ballsPerDeg, ballsAngle, ballsHeight, ballsIntakeWidth, ballsGateAt)) f.textProperty().addListener(edit);
-        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret, ballsIntakeSide, ballsLaunchSide, ballsGateWay)) c.valueProperty().addListener(edit);
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret, ballsIntakeSide, ballsLaunchSide, ballsGateWay,
+                ballsWheelLeft, ballsWheelRight)) c.valueProperty().addListener(edit);
 
         ScrollPane scroll = new ScrollPane(g);
         formScroll = scroll;
@@ -290,7 +292,8 @@ public class WorkbenchApp extends Application {
         ballsGrid.setHgap(6);
         ballsGrid.setVgap(5);
         for (TextField f : List.of(ballsCapacity, ballsPreload, ballsPerDeg, ballsAngle, ballsHeight, ballsIntakeWidth, ballsGateAt)) f.setPrefWidth(60);
-        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret)) c.setPrefWidth(100);
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret, ballsWheelLeft)) c.setPrefWidth(100);
+        ballsWheelRight.setPrefWidth(78);
         for (ComboBox<String> c : List.of(ballsIntakeSide, ballsLaunchSide)) c.setPrefWidth(78);
         ballsGateWay.setPrefWidth(82);
         ballsGrid.getColumnConstraints().addAll(new javafx.scene.layout.ColumnConstraints(52), new javafx.scene.layout.ColumnConstraints(100),
@@ -302,6 +305,7 @@ public class WorkbenchApp extends Application {
         ballsGrid.addRow(r++, small("Holds"), ballsCapacity, small("Starts with"), ballsPreload);
         ballsGrid.addRow(r++, small("Intake"), ballsIntake, small("on the"), ballsIntakeSide);
         ballsGrid.addRow(r++, small("Width in"), ballsIntakeWidth);
+        ballsGrid.addRow(r++, small("Wheel L"), ballsWheelLeft, small("Wheel R"), ballsWheelRight);
         ballsGrid.addRow(r++, small("Feeder"), ballsFeeder, small("°/ball"), ballsPerDeg);
         ballsGrid.addRow(r++, small("Gate"), ballsGate, ballsGateWay, ballsGateAt);
         ballsGateAt.setPrefWidth(60);
@@ -311,6 +315,10 @@ public class WorkbenchApp extends Application {
         ballsGrid.addRow(r, small("Angle °"), ballsAngle, small("Height in"), ballsHeight);
         ballsTurret.setTooltip(new Tooltip("Turret that aims the launcher. Pieces then leave from its pivot, the way it points,\ninstead of out of the launch side. (none) = no turret."));
         ballsIntakeWidth.setTooltip(new Tooltip("Width of the intake opening, inches."));
+        Tooltip wheels = new Tooltip("CR servo wheels at the two ends of the intake, drawn turning in the simulator so you can check\n"
+                + "their direction. Mirror mount assumed: the right one needs setDirection(REVERSE). (none) = no wheels.");
+        ballsWheelLeft.setTooltip(wheels);
+        ballsWheelRight.setTooltip(wheels);
         ballsIntake.setTooltip(new Tooltip("Motor that picks game pieces up. Positive power pulls them in."));
         ballsFeeder.setTooltip(new Tooltip("Moves pieces to the launcher, one per \"°/ball\" of forward turning (360 ÷ slots)."));
         ballsGate.setTooltip(new Tooltip("Servo that must be open for pieces to reach the launcher. Its real position lags the command."));
@@ -329,6 +337,8 @@ public class WorkbenchApp extends Application {
         ballsIntake.setValue(b.intake == null ? NONE : b.intake);
         ballsIntakeSide.setValue(b.intakeSide);
         ballsIntakeWidth.setText(num(b.intakeWidthIn));
+        ballsWheelLeft.setValue(b.intakeWheels == null || b.intakeWheels.left == null ? NONE : b.intakeWheels.left);
+        ballsWheelRight.setValue(b.intakeWheels == null || b.intakeWheels.right == null ? NONE : b.intakeWheels.right);
         ballsFeeder.setValue(b.feeder == null ? NONE : b.feeder);
         ballsPerDeg.setText(num(b.degreesPerBall));
         ballsGate.setValue(b.gate == null ? NONE : b.gate);
@@ -346,7 +356,7 @@ public class WorkbenchApp extends Application {
         List<String> names = new ArrayList<>();
         names.add(NONE);
         for (MechanismRow row : rows) { String n = row.name.getText().trim(); if (!n.isEmpty()) names.add(n); }
-        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret)) {
+        for (ComboBox<String> c : List.of(ballsIntake, ballsFeeder, ballsGate, ballsLauncher, ballsTurret, ballsWheelLeft, ballsWheelRight)) {
             String keep = c.getValue();
             if (!c.getItems().equals(names)) c.getItems().setAll(names);
             if (keep != null && !names.contains(keep)) c.getItems().add(keep);   // still shown, and the checks explain
@@ -362,6 +372,12 @@ public class WorkbenchApp extends Application {
         b.intake = pick(ballsIntake);
         b.intakeSide = ballsIntakeSide.getValue();
         b.intakeWidthIn = parse(ballsIntakeWidth);
+        String wheelLeft = pick(ballsWheelLeft), wheelRight = pick(ballsWheelRight);
+        if (wheelLeft != null || wheelRight != null) {   // one alone is kept, and the checks ask for the other
+            b.intakeWheels = new RobotProfile.IntakeWheels();
+            b.intakeWheels.left = wheelLeft;
+            b.intakeWheels.right = wheelRight;
+        }
         b.feeder = pick(ballsFeeder);
         b.degreesPerBall = parse(ballsPerDeg);
         b.gate = pick(ballsGate);

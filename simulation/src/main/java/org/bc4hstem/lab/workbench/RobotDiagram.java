@@ -124,6 +124,7 @@ final class RobotDiagram {
                 g.setLineCap(javafx.scene.shape.StrokeLineCap.SQUARE);
                 label(g, "intake \"" + p.balls.intake + "\"", ix - e[2] * size * 0.1, iy - e[3] * size * 0.1);
             }
+            if (p.balls.intakeWheels != null) intakeWheels(g, p, highlight, cx, cy, half, size);
             if (p.balls.launcher != null) {
                 double[] e = edge(p.balls.launchSide, cx, cy, half);
                 double r = size * 0.075;
@@ -314,6 +315,72 @@ final class RobotDiagram {
         double lx = fx - e[2] * (r + size * 0.05), ly = fy - e[3] * (r + size * 0.05);
         label(g, "feeder \"" + p.balls.feeder + "\"" + (port == null ? "" : "  ·  " + port), lx, ly);
         if (p.balls.gate != null) label(g, "gate \"" + p.balls.gate + "\"", lx - e[2] * 14, ly - e[3] * 14);
+    }
+
+    /**
+     * The intake wheels: a small wheel at each end of the intake bar, with an arrow on its inner side showing the
+     * way that side must move to pull a piece in, and its hardware name and port outside the robot. Left and right are
+     * the robot's own (the drawing always has the front up); for a left or right intake, "left" is the front end.
+     * Each is highlighted with its mechanism.
+     */
+    private static void intakeWheels(GraphicsContext g, RobotProfile p, String highlight, double cx, double cy, double half, double size) {
+        double[] e = edge(p.balls.intakeSide, cx, cy, half);
+        double barHalf = Math.min(size * 0.9, size * p.balls.intakeWidthIn / 18.0) / 2;
+        double ix = e[0] - e[2] * size * 0.03, iy = e[1] - e[3] * size * 0.03;   // middle of the intake bar
+        boolean frontOrBack = e[2] == 0;
+        double ax = frontOrBack ? -1 : 0, ay = frontOrBack ? 0 : -1;             // toward the "left" end
+        double r = size * 0.045;
+        String[] names = {p.balls.intakeWheels.left, p.balls.intakeWheels.right};
+        for (int i = 0; i < 2; i++) {
+            if (names[i] == null) continue;
+            double sign = i == 0 ? 1 : -1;
+            double inside = r - size * 0.03 + 3;                                   // keep the wheel inside the chassis
+            double wx = ix + ax * barHalf * sign - e[2] * inside, wy = iy + ay * barHalf * sign - e[3] * inside;
+            boolean hl = highlight != null && highlight.equals("mech:" + mechanismIndex(p, names[i]));
+
+            g.setFill(Color.web("#1b2640"));
+            g.fillOval(wx - r, wy - r, 2 * r, 2 * r);
+            g.setStroke(hl ? HIGHLIGHT : Color.web("#9aa7bd"));
+            g.setLineWidth(hl ? 3 : 2);
+            for (int k = 0; k < 3; k++) {
+                double a = 2 * Math.PI * k / 3 + Math.PI / 2;
+                g.strokeLine(wx, wy, wx + Math.cos(a) * r * 0.85, wy + Math.sin(a) * r * 0.85);
+            }
+            g.strokeOval(wx - r, wy - r, 2 * r, 2 * r);
+
+            // the inner side (toward the middle of the intake) moves into the robot to pull a piece in
+            double inX = wx - ax * sign * r, inY = wy - ay * sign * r;
+            double len = r * 2.2;
+            arrowHead(g, inX + e[2] * r * 0.6, inY + e[3] * r * 0.6, inX - e[2] * len, inY - e[3] * len, Color.WHITE);
+
+            String port = HubPorts.where(p, names[i]);
+            String text = (i == 0 ? "L " : "R ") + "\"" + names[i] + "\"" + (port == null ? "" : "  ·  " + port);
+            double out = r + size * 0.05;
+            TextAlignment align = frontOrBack ? (i == 0 ? TextAlignment.RIGHT : TextAlignment.LEFT) : TextAlignment.CENTER;
+            double tx = wx + e[2] * out + (frontOrBack ? ax * sign * r : 0), ty = wy + e[3] * out;
+            if (!frontOrBack) { align = e[2] < 0 ? TextAlignment.RIGHT : TextAlignment.LEFT; ty = wy; tx = wx + e[2] * out; }
+            g.setFill(hl ? HIGHLIGHT : INK);
+            g.setFont(Font.font("System", FontWeight.BOLD, 11));
+            g.setTextAlign(align);
+            g.setTextBaseline(VPos.CENTER);
+            g.fillText(text, tx, ty);
+        }
+        g.setTextAlign(TextAlignment.CENTER);
+        g.setLineWidth(1.5);
+    }
+
+    /** A short arrow with a dark outline, no label. */
+    private static void arrowHead(GraphicsContext g, double x1, double y1, double x2, double y2, Color c) {
+        g.setStroke(Color.web("#111a2e"));
+        g.setLineWidth(4);
+        g.strokeLine(x1, y1, x2, y2);
+        g.setStroke(c);
+        g.setFill(c);
+        g.setLineWidth(2);
+        g.strokeLine(x1, y1, x2, y2);
+        double a = Math.atan2(y2 - y1, x2 - x1), s = 7;
+        g.fillPolygon(new double[]{x2, x2 - s * Math.cos(a - 0.45), x2 - s * Math.cos(a + 0.45)},
+                new double[]{y2, y2 - s * Math.sin(a - 0.45), y2 - s * Math.sin(a + 0.45)}, 3);
     }
 
     private static int mechanismIndex(RobotProfile p, String name) {

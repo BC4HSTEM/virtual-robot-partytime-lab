@@ -224,6 +224,12 @@ public final class ProfileLoader {
         if (!(b.launchAngleDeg >= 0 && b.launchAngleDeg <= 90)) problems.add("balls.launchAngleDeg: between 0 and 90");
         if (!(b.launchHeightIn >= 0 && b.launchHeightIn <= 48)) problems.add("balls.launchHeightIn: between 0 and 48 inches");
         mechanismOfType(p, "balls.intake", b.intake, Set.of("motor"), problems);
+        if (b.intakeWheels != null) {
+            if (b.intakeWheels.left == null || b.intakeWheels.right == null) problems.add("balls.intakeWheels: give both left and right (or leave intakeWheels out)");
+            else if (b.intakeWheels.left.equals(b.intakeWheels.right)) problems.add("balls.intakeWheels: left and right need different CR servos");
+            mechanismOfType(p, "balls.intakeWheels.left", b.intakeWheels.left, Set.of("crservo"), problems);
+            mechanismOfType(p, "balls.intakeWheels.right", b.intakeWheels.right, Set.of("crservo"), problems);
+        }
         mechanismOfType(p, "balls.feeder", b.feeder, Set.of("crservo", "motor"), problems);
         mechanismOfType(p, "balls.gate", b.gate, Set.of("servo"), problems);
         mechanismOfType(p, "balls.launcher", b.launcher, Set.of("flywheel"), problems);
