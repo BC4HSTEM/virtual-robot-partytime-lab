@@ -86,6 +86,17 @@ class GarrettTest {
     }
 
     @Test
+    void theCheckEndsWhenGradlewEndsEvenIfADaemonKeepsTheOutputOpen() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(Env.WINDOWS, "uses sh");
+        // Like a Gradle daemon started by this run: a child that outlives gradlew and holds its output.
+        Process p = new ProcessBuilder("sh", "-c", "echo checked; sleep 30 &").redirectErrorStream(true).start();
+        long start = System.nanoTime();
+        List<String> out = QuestRunner.collect(p, 1);
+        assertTrue(System.nanoTime() - start < 15_000_000_000L, "waited for the child");
+        assertEquals("checked", out.get(0));
+    }
+
+    @Test
     void findsClaudeAndGradlesJavaFromABarePath() {
         Map<String, String> env = new HashMap<>(Map.of("PATH", "/usr/bin"));
         System.setProperty("quest.gradleJavaHome", "/jdk");

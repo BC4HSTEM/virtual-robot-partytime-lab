@@ -3,9 +3,11 @@ package org.bc4hstem.lab.quest;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -20,18 +22,38 @@ final class QuestRunner {
                 : List.of("./gradlew", "quest", "--console=plain", "-q");
         try {
             Process p = Env.start(new ProcessBuilder(cmd).directory(repo.toFile()).redirectErrorStream(true));
-            p.getOutputStream().close();
-            List<String> lines = new ArrayList<>();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                r.lines().forEach(lines::add);
-            }
-            if (!p.waitFor(10, TimeUnit.MINUTES)) p.destroyForcibly();
-            return shown(lines);
+            return shown(collect(p, 10));
         } catch (IOException e) {
             return "I couldn't run the quest check here (" + e.getMessage() + "). Try ./gradlew quest in the Terminal.";
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "The quest check was stopped.";
+        }
+    }
+
+    /** Everything the process printed, once the process itself is done. Package-private for tests. */
+    static List<String> collect(Process p, long minutes) throws IOException, InterruptedException {
+        p.getOutputStream().close();
+        List<String> lines = Collections.synchronizedList(new ArrayList<>());
+        // Read on a thread of its own and wait for gradlew itself, not for the output to close: on Windows a
+        // Gradle daemon that this run starts keeps the output open after gradlew is done, so reading to the end
+        // would wait forever.
+        Thread reader = new Thread(() -> {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                r.lines().forEach(lines::add);
+            } catch (IOException | UncheckedIOException ignored) {
+                // the output closed under us: keep what was read
+            }
+        }, "garrett-check-output");
+        reader.setDaemon(true);
+        reader.start();
+        if (!p.waitFor(minutes, TimeUnit.MINUTES)) {
+            p.destroyForcibly();
+            lines.add("The quest check took more than " + minutes + " minutes, so I stopped it. Try ./gradlew quest in the Terminal.");
+        }
+        reader.join(3000);
+        synchronized (lines) {
+            return new ArrayList<>(lines);
         }
     }
 
