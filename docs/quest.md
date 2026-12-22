@@ -121,6 +121,30 @@ runs the check and says the coach isn't set up. Settings in the season repo's `g
 # coach.prompt=docs/coach-prompt.md  your own rules instead of the built-in ones
 ```
 
+## The Garrett window: `./gradlew garrett`
+
+```bash
+./gradlew garrett
+```
+
+Opens Garrett in a window of his own, in Garrett's colours. In Android Studio it's the **Garrett** entry in the run
+menu. The window:
+
+- says hello and runs the quest check by itself, showing the compiler's first error and Garrett's story;
+- has **Check my quest** to run it again, and **I'm stuck: give me a hint**;
+- has a box to ask Garrett anything about the quest, an error, or git. It's a conversation: he remembers what was said
+  until the window closes, and climbs the hints the same way `coach` does.
+
+The chat is one Claude Code process (`claude -p`, stream-json) in the season repo, signed in with the team account. It
+can read files and run only `./gradlew quest` and the read-only `git status`, `git diff` and `git log`. It can't edit a
+file, commit, push or reach the internet, and nothing is saved when the window closes. It uses the same rules as
+`coach` (`coach-prompt.md`, or the team's `coach.prompt`), plus the season repo's `quest-coach` skill when it has one.
+
+The window opens in its own process, so Gradle finishes and the window's checks can use Gradle while it's open. It
+works when TeamCode doesn't compile, because it's built from the quest source set. If Claude Code isn't installed or
+signed in, the window says so and **Check my quest** still works. What went wrong at start-up is in
+`simulation/build/quest/garrett.log` in the lab.
+
 ## Facts for the coach
 
 Each run saves what it found to `build/quest/facts.json` in the lab project, with the compiler's first error lines.
@@ -138,3 +162,7 @@ The coach reads the same facts, so the AI and the plain checks never disagree ab
 | `ShopTalk` | Joins once (`questLink`) and looks up branches |
 | `PartyTips` | The commit-msg hook's tips, for commits already made |
 | `Coach` | `./gradlew coach`: the hint ladder and the read-only `claude -p` call |
+| `GarrettWindow`, `GarrettLauncher` | `./gradlew garrett`: the JavaFX window |
+| `ChatSession` | The window's one read-only Claude Code conversation |
+| `QuestRunner` | Runs `./gradlew quest` for the window and keeps what a student needs to see |
+| `Env` | Finds `claude` and Java when Android Studio starts Gradle with a short PATH |

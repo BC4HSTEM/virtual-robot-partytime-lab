@@ -1,0 +1,225 @@
+package org.bc4hstem.lab.quest;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Ellipse;
+import javafx.scene.shape.Polygon;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.stage.Stage;
+
+/**
+ * The Garrett window: check your quest, ask for a hint, and talk it through with Garrett the Carrot. It sits beside
+ * Android Studio and opens even when TeamCode doesn't compile (it's built in the quest source set, not with
+ * TeamCode). Read-only: Garrett looks and explains; the student types every change. Open it with ./gradlew garrett
+ * or the Garrett entry in Android Studio's run menu.
+ */
+public final class GarrettWindow extends Application {
+    // Team colors (the mascot's): carrot, leaf, ink.
+    static final String CARROT = "#F9A773";
+    static final String LEAF = "#4DB583";
+    static final String INK = "#373435";
+
+    private Path repo;
+    private String guide;
+    private String model;
+    private String prompt;
+    private ChatSession chat;
+    private boolean noCoach;
+
+    private final VBox messages = new VBox(10);
+    private final ScrollPane scroll = new ScrollPane(messages);
+    private final Label status = new Label();
+    private final TextField input = new TextField();
+    private final Button send = new Button("Ask");
+    private final Button check = new Button("Check my quest");
+    private final Button hint = new Button("I'm stuck: give me a hint");
+
+    @Override
+    public void start(Stage stage) {
+        var args = getParameters().getRaw();
+        repo = Path.of(args.isEmpty() ? "." : args.get(0)).toAbsolutePath().normalize();
+        guide = args.size() > 1 && !args.get(1).isBlank() ? args.get(1) : Guide.DEFAULT_NAME;
+        model = args.size() > 2 ? args.get(2) : "";
+        prompt = args.size() > 3 ? args.get(3) : "";
+
+        Label name = new Label(guide);
+        name.setFont(Font.font("System", FontWeight.BOLD, 18));
+        name.setTextFill(Color.web(INK));
+        Label role = new Label("your quest guide. I look and explain; you type every change.");
+        role.setTextFill(Color.web(INK).deriveColor(0, 1, 1, 0.75));
+        VBox titles = new VBox(2, name, role);
+        Region grow = new Region();
+        HBox.setHgrow(grow, Priority.ALWAYS);
+        check.setOnAction(e -> runCheck());
+        hint.setOnAction(e -> ask("I'm stuck. Give me a hint on my next step."));
+        HBox header = new HBox(12, carrot(), titles, grow, check, hint);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(12, 16, 12, 16));
+        header.setStyle("-fx-background-color: " + CARROT + "33; -fx-border-color: transparent transparent " + CARROT + " transparent;");
+
+        messages.setPadding(new Insets(14));
+        messages.setFillWidth(true);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+        messages.heightProperty().addListener((o, a, b) -> scroll.setVvalue(1.0));
+
+        input.setPromptText("Ask " + firstName() + " about your quest, an error, or git...");
+        HBox.setHgrow(input, Priority.ALWAYS);
+        input.setOnAction(e -> ask(input.getText()));
+        send.setOnAction(e -> ask(input.getText()));
+        send.setDefaultButton(true);
+        status.setTextFill(Color.web(INK).deriveColor(0, 1, 1, 0.7));
+        HBox entry = new HBox(8, input, send);
+        VBox bottom = new VBox(6, status, entry);
+        bottom.setPadding(new Insets(10, 14, 14, 14));
+
+        BorderPane root = new BorderPane(scroll, header, null, bottom, null);
+        stage.setTitle(guide + ": your quest guide");
+        stage.setScene(new Scene(root, 860, 680));
+        stage.setOnCloseRequest(e -> {
+            if (chat != null) chat.close();
+        });
+        stage.show();
+
+        say(guide, "Hi! I'm " + firstName() + ". I'll check where you are on your quest, then you can ask me anything about it."
+                + " I'll give you hints, not answers: you're the one who makes the robot do it.");
+        runCheck();
+    }
+
+    // ---- check ----------------------------------------------------------------------------------------
+
+    private void runCheck() {
+        busy(true, "Building the robot code and the simulator, then checking your quest (a minute or two the first time)...");
+        Thread t = new Thread(() -> {
+            String out = QuestRunner.run(repo);
+            Platform.runLater(() -> {
+                addBubble(out, true, true);
+                busy(false, "");
+            });
+        }, "garrett-check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    // ---- chat -----------------------------------------------------------------------------------------
+
+    private void ask(String text) {
+        String q = text == null ? "" : text.strip();
+        if (q.isEmpty() || input.isDisabled()) return;
+        input.clear();
+        addBubble(q, false, false);
+        if (noCoach) {
+            say(guide, notSetUp());
+            return;
+        }
+        try {
+            if (chat == null) {
+                chat = new ChatSession(repo, ChatSession.writeRules(repo.resolve("build").resolve("quest"), guide, prompt), model);
+                chat.start();
+            }
+            busy(true, firstName() + " is thinking...");
+            chat.send(q, new ChatSession.Listener() {
+                @Override
+                public void text(String t) {
+                    Platform.runLater(() -> say(guide, t));
+                }
+
+                @Override
+                public void activity(String what) {
+                    Platform.runLater(() -> status.setText(firstName() + " is " + what + "..."));
+                }
+
+                @Override
+                public void done(String error) {
+                    Platform.runLater(() -> {
+                        if (error != null) say(guide, error);
+                        busy(false, "");
+                        input.requestFocus();
+                    });
+                }
+            });
+        } catch (IOException e) {
+            noCoach = true;
+            chat = null;
+            say(guide, notSetUp());
+            busy(false, "");
+        }
+    }
+
+    private String notSetUp() {
+        return "I can't chat on this computer yet: Claude Code isn't installed or signed in. A mentor installs it and signs in"
+                + " with the team account (docs/dev-computer-checklist.md). Check my quest still works.";
+    }
+
+    // ---- look ----------------------------------------------------------------------------------------
+
+    private void busy(boolean on, String text) {
+        status.setText(text);
+        check.setDisable(on);
+        hint.setDisable(on);
+        send.setDisable(on);
+        input.setDisable(on);
+    }
+
+    private void say(String who, String text) {
+        addBubble(text, true, false);
+    }
+
+    /** A chat bubble: Garrett's on the left in carrot, the student's on the right in leaf. */
+    private void addBubble(String text, boolean fromGarrett, boolean monospace) {
+        Label l = new Label(text);
+        l.setWrapText(true);
+        l.setMaxWidth(monospace ? 780 : 560);
+        l.setPadding(new Insets(10, 12, 10, 12));
+        l.setTextFill(Color.web(INK));
+        if (monospace) l.setFont(Font.font(Env.WINDOWS ? "Consolas" : "Menlo", 12.5));
+        else l.setFont(Font.font("System", 14));
+        String color = fromGarrett ? CARROT : LEAF;
+        l.setStyle("-fx-background-color: " + color + "22; -fx-background-radius: 12; -fx-border-color: " + color
+                + "; -fx-border-radius: 12; -fx-border-width: 1;");
+        HBox row = new HBox(l);
+        row.setAlignment(fromGarrett ? Pos.CENTER_LEFT : Pos.CENTER_RIGHT);
+        messages.getChildren().add(row);
+    }
+
+    private String firstName() {
+        return guide.split(" ")[0];
+    }
+
+    /** A small carrot, drawn so the window needs no image files. */
+    static Node carrot() {
+        Polygon root = new Polygon(0, 0, 26, 0, 13, 34);
+        root.setFill(Color.web(CARROT));
+        root.setStroke(Color.web(INK));
+        root.setStrokeWidth(1.2);
+        Ellipse leafLeft = new Ellipse(8, -5, 4, 8);
+        leafLeft.setRotate(-25);
+        Ellipse leafMid = new Ellipse(13, -7, 4, 9);
+        Ellipse leafRight = new Ellipse(18, -5, 4, 8);
+        leafRight.setRotate(25);
+        for (Ellipse e : new Ellipse[] {leafLeft, leafMid, leafRight}) {
+            e.setFill(Color.web(LEAF));
+            e.setStroke(Color.web(INK));
+            e.setStrokeWidth(1);
+        }
+        return new Group(leafLeft, leafRight, leafMid, root);
+    }
+}

@@ -317,6 +317,8 @@ sourceSets {
 }
 dependencies {
     questImplementation 'com.google.code.gson:gson:2.13.2'
+    // The Garrett window (JavaFX, the same build as the simulator's)
+    ['base', 'graphics', 'controls'].each { questImplementation "org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform" }
     testImplementation sourceSets.quest.output
 }
 
@@ -399,6 +401,29 @@ if (questRequested) {
         }
     }
     if (coachRequested) questCheck.configure { finalizedBy questCoach }
+}
+
+// ./gradlew garrett  ->  the Garrett window: Check my quest, a hint button, and a chat with Garrett (read-only).
+// It opens in its own process and Gradle finishes, so the window's own quest checks can use Gradle while it's open.
+def garrettModel = (findProperty('coach.model') ?: '').toString()
+def garrettPrompt = findProperty('coach.prompt') ? rootProject.file(findProperty('coach.prompt')).absolutePath : ''
+tasks.register('garrett') {
+    group = 'lab'
+    description = 'Opens Garrett the Carrot in his own window: check your quest and chat with your guide (read-only).'
+    dependsOn 'questClasses'
+    def cp = sourceSets.quest.runtimeClasspath
+    def java = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    def repo = rootProject.projectDir
+    def log = layout.buildDirectory.file('quest/garrett.log')
+    doLast {
+        def f = log.get().asFile
+        f.parentFile.mkdirs()
+        def cmd = [java.get().executablePath.asFile.absolutePath, '--enable-native-access=ALL-UNNAMED',
+                   "-Dquest.gradleJavaHome=${System.getProperty('java.home')}", '-cp', cp.asPath,
+                   'org.bc4hstem.lab.quest.GarrettLauncher', repo.absolutePath, questGuide, garrettModel, garrettPrompt].collect { it.toString() }
+        new ProcessBuilder(cmd).directory(repo).redirectErrorStream(true).redirectOutput(f).start()
+        println "${questGuide} is opening in his own window."
+    }
 }
 
 tasks.register('questLink', JavaExec) {
