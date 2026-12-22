@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Everything the quest check found out, before Garret says any of it. Kept apart from the wording so the
+ * Everything the quest check found out, before Garrett says any of it. Kept apart from the wording so the
  * wording can be tested without git or a network, and so the AI coach can read the same facts later
  * (they are saved as build/quest/facts.json).
  */
@@ -46,11 +46,12 @@ public final class Facts {
     // ---- compile
     public Compile robotCompile = Compile.NOT_RUN;
     public Compile simCompile = Compile.NOT_RUN;
+    public List<String> compileErrors = new ArrayList<>();   // the compiler's first error lines, for the coach
 
     /** A file this task changes that another unfinished task changes too. */
     public record Overlap(String file, List<String> otherTasks) {}
 
-    /** On a robot's main branch: an open quest and its tasks, so Garret can say where to go. */
+    /** On a robot's main branch: an open quest and its tasks, so Garrett can say where to go. */
     public record OpenQuest(String title, String branch, List<OpenTask> tasks) {}
 
     public record OpenTask(String title, String branch, String coder, String status) {}

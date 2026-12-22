@@ -121,7 +121,7 @@ class GuideTest {
         f.uncommitted.add("a");
         String s = Guide.tell(f).toLowerCase();
         for (String word : List.of("wrong", "bad", "fail", "error!", "stupid", "should have")) {
-            assertFalse(s.contains(word), "Garret said '" + word + "': " + s);
+            assertFalse(s.contains(word), "Garrett said '" + word + "': " + s);
         }
     }
 

@@ -26,8 +26,9 @@ git submodule update --init --recursive
 
 ## Quests: `./gradlew quest`
 
-On a ShopTalk Quest task branch, `./gradlew quest` builds the robot code and the simulator. Then Garret the Carrot
-says where you are on your quest and the one thing to do next. Setup and details: [the quest check](docs/quest.md).
+On a ShopTalk Quest task branch, `./gradlew quest` builds the robot code and the simulator. Then Garrett the Carrot
+says where you are on your quest and the one thing to do next. `./gradlew coach` adds one hint from Garrett
+through Claude Code, read-only. Setup and details: [the quest check](docs/quest.md).
 
 ## Shipping a lab change
 

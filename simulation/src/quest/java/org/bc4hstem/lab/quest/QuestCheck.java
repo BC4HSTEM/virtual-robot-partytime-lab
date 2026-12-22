@@ -15,11 +15,11 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * {@code ./gradlew quest}: where am I on my quest, and what do I do next? Reads git on this computer and
- * the quest from ShopTalk, then Garret the Carrot (see {@link Guide}) tells the student. No AI here: these
+ * the quest from ShopTalk, then Garrett the Carrot (see {@link Guide}) tells the student. No AI here: these
  * are plain checks, and they never change anything.
  *
  * <pre>
- *   check &lt;repo&gt; &lt;shoptalk url or ""&gt; &lt;robot compile&gt; &lt;sim compile&gt; &lt;facts.json&gt; [letters]
+ *   check &lt;repo&gt; &lt;shoptalk url or ""&gt; &lt;robot compile&gt; &lt;sim compile&gt; &lt;facts.json&gt; [letters] [guide] [compile log]
  *   link  &lt;shoptalk url&gt;
  * </pre>
  */
@@ -41,11 +41,13 @@ public final class QuestCheck {
         f.robotCompile = Facts.Compile.valueOf(args[3]);
         f.simCompile = Facts.Compile.valueOf(args[4]);
         String letters = args.length > 6 ? args[6] : "PARTY";
+        String guide = args.length > 7 ? args[7] : Guide.DEFAULT_NAME;
+        if (args.length > 8 && Files.isRegularFile(Path.of(args[8]))) f.compileErrors.addAll(firstErrors(Files.readAllLines(Path.of(args[8]))));
         gather(repo, url, letters, f);
-        System.out.println(Guide.tell(f));
+        System.out.println(Guide.tell(f, guide));
         Path out = Path.of(args[5]);
         Files.createDirectories(out.getParent());
-        Files.writeString(out, new GsonBuilder().setPrettyPrinting().create().toJson(f));
+        Files.writeString(out, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(f));
     }
 
     static void gather(Path repo, String url, String letters, Facts f) {
@@ -97,6 +99,14 @@ public final class QuestCheck {
         System.out.println(problem == null
                 ? "Linked. This computer can now see quests: run ./gradlew quest on any quest branch."
                 : "Not linked: " + problem);
+    }
+
+    /** From the first line with "error:" on, at most 40 lines: enough for the coach to explain the first error. */
+    static List<String> firstErrors(List<String> log) {
+        for (int i = 0; i < log.size(); i++) {
+            if (log.get(i).contains("error:")) return new ArrayList<>(log.subList(i, Math.min(log.size(), i + 40)));
+        }
+        return List.of();
     }
 
     private static Integer count(String s) {

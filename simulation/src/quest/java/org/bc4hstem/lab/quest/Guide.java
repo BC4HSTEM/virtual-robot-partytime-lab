@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Garret the Carrot, the team mascot, as the guide in the student's story (docs/quest.md in ShopTalk:
- * "The student is the hero, the coach is the guide"). The student is the hero. Garret names the problem,
+ * Garrett the Carrot, the team mascot, as the guide in the student's story (docs/quest.md in ShopTalk:
+ * "The student is the hero, the coach is the guide"). The student is the hero. Garrett names the problem,
  * shows the plan as a checklist, gives exactly one next step, warns once about what goes wrong if it's
  * skipped, and says what success looks like. Kind, short, never a judge, and never writes the code.
  *
@@ -18,11 +18,18 @@ public final class Guide {
     static final String LOOK = "  [look] ";
     static final String TODO = "  [todo] ";
 
+    /** The team's guide; a season repo can rename it with quest.guide in gradle.properties. */
+    public static final String DEFAULT_NAME = "Garrett the Carrot";
+
     /** The whole story, ready to print. */
     public static String tell(Facts f) {
+        return tell(f, DEFAULT_NAME);
+    }
+
+    public static String tell(Facts f, String name) {
         List<String> out = new ArrayList<>();
         out.add("");
-        out.add("Garret the Carrot here, your quest guide.");
+        out.add(name + " here, your quest guide.");
         out.add("");
         greeting(f, out);
         plan(f, out);
