@@ -301,3 +301,71 @@ tasks.register('compatibilityReport') {
         println md
     }
 }
+
+// ---- Quests (ShopTalk Quest) -------------------------------------------------------------------
+// ./gradlew quest      ->  builds the robot code and the simulator, then Garret the Carrot (the team's
+//                          guide) says where you are on your quest and the one thing to do next.
+// ./gradlew questLink  ->  a mentor links this computer to ShopTalk once (types the team code).
+// Season gradle.properties:  shoptalk.url=https://...   quest.compile=both|robot|sim|off   quest.letters=PARTY
+// The checker is its own source set, so it still speaks when TeamCode doesn't compile.
+sourceSets {
+    quest { java { srcDirs = ['src/quest/java'] } }
+}
+dependencies {
+    questImplementation 'com.google.code.gson:gson:2.13.2'
+    testImplementation sourceSets.quest.output
+}
+
+def shoptalkUrl = (findProperty('shoptalk.url') ?: '').toString()
+def questCompile = (findProperty('quest.compile') ?: 'both').toString()
+def questLetters = (findProperty('quest.letters') ?: 'PARTY').toString()
+def robotProject = rootProject.findProject(':TeamCode')
+def robotCompileTask = robotProject && questCompile in ['both', 'robot'] ? ':TeamCode:compileDebugJavaWithJavac' : null
+def simCompiles = questCompile in ['both', 'sim']
+def questRequested = gradle.startParameter.taskNames.any { it == 'quest' || it.endsWith(':quest') }
+
+def questCheck = tasks.register('questCheck', JavaExec) {
+    group = 'lab'
+    description = 'Garret the Carrot: where you are on your quest and what to do next. Run ./gradlew quest.'
+    classpath = sourceSets.quest.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.quest.QuestCheck'
+    outputs.upToDateWhen { false }
+    def repo = rootProject.projectDir
+    def facts = layout.buildDirectory.file('quest/facts.json')
+    def simTask = tasks.named('compileJava')
+    doFirst {
+        def state = { Task t -> t == null ? 'NONE' : t.state.failure ? 'FAILED' : t.state.executed ? 'OK' : 'NOT_RUN' }
+        def robot = robotCompileTask ? state(gradle.taskGraph.allTasks.find { it.path == robotCompileTask }) : 'NONE'
+        def sim = simCompiles ? state(simTask.get()) : 'NONE'
+        if (robot == 'NONE' && robotCompileTask) robot = 'NOT_RUN'
+        args 'check', repo.absolutePath, shoptalkUrl, robot, sim, facts.get().asFile.absolutePath, questLetters
+    }
+}
+
+tasks.register('quest') {
+    group = 'lab'
+    description = 'Builds the robot code and the simulator, then Garret the Carrot says what to do next on your quest.'
+    if (robotCompileTask) dependsOn robotCompileTask
+    if (simCompiles) dependsOn 'compileJava'
+    finalizedBy questCheck
+}
+
+// Garret speaks even when a compile fails: each compile hands over to him when `quest` was asked for.
+if (questRequested) {
+    // The robot's own build first: that's the one that has to work on the robot.
+    if (simCompiles) tasks.named('compileJava') { finalizedBy questCheck; if (robotCompileTask) mustRunAfter robotCompileTask }
+    if (robotCompileTask) {
+        gradle.projectsEvaluated {
+            robotProject.tasks.matching { it.name == 'compileDebugJavaWithJavac' }.configureEach { finalizedBy questCheck }
+        }
+    }
+}
+
+tasks.register('questLink', JavaExec) {
+    group = 'lab'
+    description = 'Links this computer to ShopTalk so ./gradlew quest can see quests. A mentor types the team code once.'
+    classpath = sourceSets.quest.runtimeClasspath
+    mainClass = 'org.bc4hstem.lab.quest.QuestCheck'
+    standardInput = System.in
+    args 'link', shoptalkUrl
+}

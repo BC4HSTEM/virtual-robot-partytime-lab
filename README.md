@@ -24,6 +24,11 @@ git submodule update --init --recursive
 
 `git submodule status` should then list `third_party/virtual_robot` with no `-` in front.
 
+## Quests: `./gradlew quest`
+
+On a ShopTalk Quest task branch, `./gradlew quest` builds the robot code and the simulator. Then Garret the Carrot
+says where you are on your quest and the one thing to do next. Setup and details: [the quest check](docs/quest.md).
+
 ## Shipping a lab change
 
 A change here reaches students only after three steps, in this order:
