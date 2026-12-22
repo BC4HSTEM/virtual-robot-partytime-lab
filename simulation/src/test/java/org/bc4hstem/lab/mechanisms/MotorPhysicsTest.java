@@ -21,6 +21,18 @@ class MotorPhysicsTest {
         assertEquals(50.9, MotorType.Gobilda509.GEARING, 1e-9);
     }
 
+    /** goBILDA 5203-2402-0027 spec sheet: 223 RPM, 33.9 kg·cm stall, 9.2 A stall, 0.25 A free, 751.8 PPR. */
+    @Test
+    void gobilda223RpmMatchesItsSpecSheet() {
+        MotorPhysics m = MotorPhysics.of(MotorType.Gobilda269);
+        assertNotNull(m, "flywheels and turrets need a spec sheet for Gobilda269");
+        assertEquals(223, m.freeRpm(), 1e-9);
+        assertEquals(33.9 * 0.0980665, m.stallTorqueNm(), 0.01, "33.9 kg·cm in N·m");
+        assertEquals(9.2, m.stallCurrentA(), 1e-9);
+        assertEquals(751.8, MotorType.Gobilda269.TICKS_PER_ROTATION, 1e-9);
+        assertEquals(26.9, MotorType.Gobilda269.GEARING, 1e-9);
+    }
+
     /** goBILDA 5203-2402-0001 spec sheet: 6000 RPM, 1.47 kg·cm stall, 9.2 A stall, 0.25 A free, 28 PPR. */
     @Test
     void gobildaOneToOneMatchesItsSpecSheet() {

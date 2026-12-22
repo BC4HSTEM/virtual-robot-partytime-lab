@@ -114,7 +114,7 @@ A tank (two-wheel differential) robot has two drive motors, `left` and `right`:
 | `mechanisms[]` | `motor` (needs `motorType`), `flywheel` (needs `motorType`, optional `flywheel` block, see [Mechanisms](mechanisms.md#flywheel)), `servo` (optional `rangeDegrees`, `secondsPer60Degrees`), `crservo` (optional `maxDegreesPerSecond`, default 360), `led` for a REV Blinkin (optional `led` block: `color1`, `color2`, `defaultPattern`, see [Mechanisms](mechanisms.md#leds-rev-blinkin)), `turret` (needs `motorType`, optional `turret` block: `gearRatio`, `minAngleDeg`, `maxAngleDeg`, `offsetXIn`, `offsetYIn`, `startAngleDeg`, see [Mechanisms](mechanisms.md#turret)), or `camera` for a USB webcam (optional `camera` block, see [Mechanisms](mechanisms.md#camera)) |
 
 Simulator motor models: `Gobilda192` (goBILDA 19.2:1, 312 RPM, 537.6 ticks/rev), `Gobilda137`,
-`Gobilda509` (goBILDA 50.9:1, 117 RPM, 1425.1 ticks/rev), `GobildaOneToOne` (goBILDA 1:1, 6000 RPM, 28 ticks/rev; also a Yellow Jacket swapped to a 1:1 gearbox),
+`Gobilda269` (goBILDA 26.9:1, 223 RPM, 751.8 ticks/rev), `Gobilda509` (goBILDA 50.9:1, 117 RPM, 1425.1 ticks/rev), `GobildaOneToOne` (goBILDA 1:1, 6000 RPM, 28 ticks/rev; also a Yellow Jacket swapped to a 1:1 gearbox),
 `RevUltraPlanetaryOneToOne` (6000 RPM bare, 28 ticks/rev), `Neverest20`, `Neverest40`, `Neverest60`, `NeverestOrbital20`.
 
 ## Hubs and ports

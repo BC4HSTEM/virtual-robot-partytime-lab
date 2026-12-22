@@ -43,7 +43,7 @@ public final class DriverHubConfig {
     static String motorTag(String motorType) {
         if (motorType == null) return "Motor";
         return switch (motorType) {
-            case "Gobilda192", "Gobilda137", "Gobilda509", "GobildaOneToOne" -> "goBILDA5202SeriesMotor";
+            case "Gobilda192", "Gobilda137", "Gobilda269", "Gobilda509", "GobildaOneToOne" -> "goBILDA5202SeriesMotor";
             case "RevUltraPlanetaryOneToOne" -> "RevRoboticsUltraplanetaryHDHexMotor";
             case "Neverest20", "NeverestOrbital20" -> "NeveRest20Gearmotor";
             case "Neverest40" -> "NeveRest40Gearmotor";
