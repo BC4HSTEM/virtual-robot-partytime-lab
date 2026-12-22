@@ -329,6 +329,7 @@ Pieces live in two files:
 |---|---|---|
 | `capacity`, `preload` | Most pieces it holds; pieces loaded at every INIT | 4, 4 |
 | `intake`, `intakeSide`, `intakeWidthIn` | Motor that picks pieces up (positive power = in, negative spits one out), which side, how wide | `intake`, front, 12 |
+| `intakeWheels` | CR servo wheels at the two ends of the intake, `{ "left": "...", "right": "..." }`, drawn so you can check their direction. See [Intake wheels](#intake-wheels) | none |
 | `feeder`, `degreesPerBall` | CR servo or motor that moves pieces to the launcher; one piece per this many degrees turned forward (360 ÷ slots) | `windMill`, 90 |
 | `gate`, `gateOpenAbove` / `gateOpenBelow` | Servo that must be open, using its *real* (lagging) position. Leave `gate` out (or `null`) for no gate: pieces go straight to the launcher | no gate; above 0.5 |
 | `launcher`, `launchSide`, `launchAngleDeg`, `launchHeightIn` | Flywheel that launches; which side; hood angle; height pieces leave from | `launcher`, front, 45°, 12 in |
@@ -341,6 +342,7 @@ Pieces live in two files:
 | Wheel on the launch side (or on the turret) | the launcher: grey stopped, orange spinning, green at its target speed |
 | Dashed line and ring | where a shot would land right now, at the wheel's current speed and the robot's motion |
 | Bar on the intake side | the intake roller: dark off, green pulling in, red spitting out |
+| Small spoked wheels at the ends of the bar | the intake wheels, turning with their CR servos: green pulling in, red pushing out, grey stopped |
 | Dot next to the launcher | the gate (pusher): green open, red closed |
 | Windmill in the middle | the feeder: one spoke per slot, turning as the CR servo turns. Grey stopped, green feeding, red running backwards. The pieces in it move toward the launcher as it feeds |
 | `pollen 3/4` above the robot | how many it holds |
@@ -370,6 +372,37 @@ Partytime lab: pollen landed at (86, 32) Pedro in: 90 in away, 0.73 s in the air
 FTC Dashboard graphs also get `sim pollen held` and `sim pollen shots`.
 
 The Workbench flywheel plot also says how far a shot flies at the target speed, using the robot's launch angle and height.
+
+### Intake wheels
+
+Many intakes have two small wheels, one on each side of the opening, each on its own CR servo. They face each
+other, so to pull a piece in they must turn opposite ways. Give the same power to both and the right one needs
+`setDirection(REVERSE)`. Forget it, or reverse the wrong one, and the wheels fight: the piece just spins.
+
+Name the two servos in the profile's `"balls"` section, or pick them under **Wheel L** and **Wheel R** in the Workbench:
+
+```json
+"intakeWheels": { "left": "left_intake_servo", "right": "right_intake_servo" }
+```
+
+Left and right are the robot's own, also for an intake on the back. For an intake on the left or right side,
+"left" is the end nearer the front.
+
+The simulator draws each wheel at its end of the intake, turning the way it would on the robot, seen from above.
+**Green** means it pulls pieces in, **red** means it pushes them out, **grey** means stopped. If the wheels fight,
+or both push out while the intake motor pulls in, the console names the wheel to check:
+
+```
+Partytime lab: the intake wheels fight: left_intake_servo pulls in but right_intake_servo pushes out, so a piece would just spin. ...
+```
+
+FTC Dashboard graphs also get one line per wheel: 1 pulling in, -1 pushing out, 0 stopped.
+
+- **Mirror mount assumed.** The simulator can't see how your servos are bolted on. It assumes the usual mirror
+  mount: the left wheel pulls in turning forward, the right one turning backward. If your robot is built another
+  way, trust the real robot.
+- **`setDirection` counts.** These two wheels turn with `setDirection` applied, the way the real SDK does it.
+- **Only for drawing.** Picking pieces up still follows the intake motor (`intake`). The wheels don't change it.
 
 ### Try this
 

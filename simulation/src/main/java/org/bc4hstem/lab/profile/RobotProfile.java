@@ -246,6 +246,8 @@ public final class RobotProfile {
         public String intakeSide = "front";
         /** Width of the intake opening, inches. */
         public double intakeWidthIn = 12;
+        /** CR servo wheels at the two ends of the intake, or null for none. Drawn so you can check their direction. */
+        public IntakeWheels intakeWheels;
 
         /** CR servo (or motor) that moves balls to the launcher; positive power feeds. */
         public String feeder = "windMill";
@@ -269,5 +271,18 @@ public final class RobotProfile {
         public double launchAngleDeg = 45;
         /** Height balls leave the robot, inches. */
         public double launchHeightIn = 12;
+    }
+
+    /**
+     * A pair of CR servo wheels at the ends of the intake, one on each side of the opening. Left and right are the
+     * robot's left and right for a front or back intake; for a left or right intake, "left" is the end nearer the
+     * front. The simulator assumes the usual mirror mount: the left wheel pulls pieces in when it turns forward,
+     * so the right one needs {@code setDirection(REVERSE)}.
+     */
+    public static final class IntakeWheels {
+        /** CR servo at the left end of the intake. */
+        public String left;
+        /** CR servo at the right end of the intake. */
+        public String right;
     }
 }

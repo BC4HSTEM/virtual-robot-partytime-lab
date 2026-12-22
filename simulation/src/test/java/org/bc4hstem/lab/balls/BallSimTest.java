@@ -229,4 +229,45 @@ class BallSimTest {
         BallSim s = afterAnAuto(true);
         assertEquals(2, s.game().hive(org.bc4hstem.lab.game.Alliance.RED).pieces(), "back to the 2 starting NECTAR");
     }
+
+    // ---- intake wheels ------------------------------------------------------------------------------
+
+    private BallSim simWithWheels() {
+        World<Body> world = new World<>();
+        world.setGravity(World.ZERO_GRAVITY);
+        RobotProfile.Balls cfg = new RobotProfile.Balls();
+        cfg.preload = 0;
+        cfg.gate = null;
+        cfg.gateOpenAbove = null;
+        cfg.intakeWheels = new RobotProfile.IntakeWheels();
+        cfg.intakeWheels.left = "leftWheel";
+        cfg.intakeWheels.right = "rightWheel";
+        return new BallSim(world, new FieldSetup(), cfg, () -> intakePower, null, null);
+    }
+
+    /** One 10 ms step with each wheel turning at full speed (360°/s): +1 forward, -1 backward, 0 stopped. */
+    private static void turnWheels(BallSim s, int left, int right) {
+        s.addIntakeWheelDegrees(true, 3.6 * left);
+        s.addIntakeWheelDegrees(false, 3.6 * right);
+        step(s, 1);
+    }
+
+    @Test
+    void mirrorMountedWheelsBothPullInWhenTheRightOneTurnsBackward() {
+        BallSim s = simWithWheels();
+        turnWheels(s, 1, -1);   // same power, right wheel set to REVERSE
+        assertEquals(1, s.intakeWheelDirection(true));
+        assertEquals(1, s.intakeWheelDirection(false));
+    }
+
+    @Test
+    void wheelsTurningTheSameWayFight() {
+        BallSim s = simWithWheels();
+        turnWheels(s, 1, 1);    // same power, no REVERSE on the right wheel
+        assertEquals(1, s.intakeWheelDirection(true), "left pulls in");
+        assertEquals(-1, s.intakeWheelDirection(false), "right pushes out");
+        turnWheels(s, 0, 0);
+        assertEquals(0, s.intakeWheelDirection(true));
+        assertEquals(0, s.intakeWheelDirection(false));
+    }
 }

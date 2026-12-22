@@ -56,6 +56,16 @@
         "intake": { "type": ["string", "null"], "default": "intake", "description": "Motor; positive power pulls pieces in" },
         "intakeSide": { "$ref": "#/$defs/side" },
         "intakeWidthIn": { "type": "number", "exclusiveMinimum": 0, "maximum": 18, "default": 12 },
+        "intakeWheels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "right"],
+          "description": "CR servo wheels at the two ends of the intake, drawn turning so you can check their direction. The simulator assumes the usual mirror mount: the right wheel needs setDirection(REVERSE) for both to pull in",
+          "properties": {
+            "left": { "type": "string", "description": "CR servo at the robot's left end of the intake (for a left or right intake: the end nearer the front)" },
+            "right": { "type": "string", "description": "CR servo at the robot's right end of the intake (for a left or right intake: the end nearer the back)" }
+          }
+        },
         "feeder": { "type": ["string", "null"], "default": "windMill", "description": "CR servo or motor; positive power feeds" },
         "degreesPerBall": { "type": "number", "exclusiveMinimum": 0, "maximum": 3600, "default": 90, "description": "Feeder turn per piece: 360 / slots" },
         "gate": { "type": ["string", "null"], "default": null, "description": "Servo that must be open for pieces to reach the launcher. Leave out (or null) for none: pieces go straight through" },

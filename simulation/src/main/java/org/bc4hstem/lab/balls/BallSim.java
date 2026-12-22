@@ -57,6 +57,7 @@ public final class BallSim {
     private final String ballName;
 
     private final DoubleSupplier intakePower;  // logical power, or null
+    private final IntakeWheelSim intakeWheels; // null: no CR servo wheels at the intake
     private final LabServo gate;
     private final FlywheelMotor launcher;
     private DoubleSupplier turretAngleDeg;     // null: balls leave from cfg.launchSide
@@ -112,6 +113,8 @@ public final class BallSim {
         this.massKg = field.ballMassG / 1000;
         this.ballName = field.ballName;
         this.intakePower = intakePower;
+        this.intakeWheels = cfg == null || cfg.intakeWheels == null ? null
+                : new IntakeWheelSim(cfg.intakeWheels.left, cfg.intakeWheels.right);
         this.gate = gate;
         this.launcher = launcher;
         LabTelemetry.put("sim " + ballName + " held", () -> path == null ? 0 : path.count());
@@ -183,6 +186,17 @@ public final class BallSim {
                 d[0] * fwd[0] + d[1] * left[0], d[0] * fwd[1] + d[1] * left[1]};
     }
 
+    /**
+     * An intake wheel turned this many degrees, with its {@code setDirection} applied (positive = forward).
+     * Called by the robot every step.
+     */
+    public void addIntakeWheelDegrees(boolean left, double degrees) {
+        if (intakeWheels != null) intakeWheels.addDegrees(left, degrees);
+    }
+
+    /** Which way an intake wheel turned in the last step: 1 pulling in, -1 pushing out, 0 stopped (for tests). */
+    int intakeWheelDirection(boolean left) { return intakeWheels == null ? 0 : intakeWheels.direction(left); }
+
     /** The feeder turned this many degrees (positive = feeding). Called by the robot every step. */
     public void addFeederDegrees(double degrees) { feederDegrees += degrees; feederAngleDeg += degrees; }
 
@@ -222,6 +236,7 @@ public final class BallSim {
         double feederRate = dt > 0 ? feederDegrees / dt : 0;   // degrees per second
         feederDir = feederRate > 5 ? 1 : feederRate < -5 ? -1 : 0;
         feederDegrees = 0;
+        if (intakeWheels != null) intakeWheels.step(dt, intakePower == null ? 0 : intakePower.getAsDouble());
 
         double[] fwd = side("front", heading);
         lastPose = new HiveGame.RobotPose(robotX / M_PER_IN + 72, robotY / M_PER_IN + 72, fwd[0], fwd[1], halfSizeM / M_PER_IN);
@@ -505,7 +520,8 @@ public final class BallSim {
 
     /**
      * Draws the launcher (a wheel: grey stopped, orange spinning, green at its target speed), where a shot
-     * would land now (dashed line and ring), the intake (a roller bar: green pulling in, red spitting out)
+     * would land now (dashed line and ring), the intake (a roller bar: green pulling in, red spitting out, plus its
+     * CR servo wheels if it has them)
      * the gate (a dot: green open, red closed) and the feeder (a windmill whose spokes turn with the CR servo:
      * green feeding, red backwards, grey stopped, with the balls it holds). Lets students see the parts the
      * robot drawing doesn't show.
@@ -546,6 +562,8 @@ public final class BallSim {
             intakeBar.setStroke(r[8] > 0.2 ? GOOD : r[8] < -0.2 ? BAD : ROLLER_IDLE);
             intakeBar.toFront();
         }
+        // intake wheels: one at each end of the intake, turning with their CR servos
+        if (intakeWheels != null) intakeWheels.draw(fieldPane, cx, cy, halfPx, heading, cfg.intakeSide, cfg.intakeWidthIn);
 
         drawFeeder(fieldPane, r, cx, cy, halfPx, heading);
 

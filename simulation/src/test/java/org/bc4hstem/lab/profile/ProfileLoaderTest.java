@@ -152,6 +152,37 @@ class ProfileLoaderTest {
         assertEquals("windMill", p.balls.feeder);
     }
 
+    // ---- intake wheels ------------------------------------------------------------------------------
+
+    private static final String WITH_WHEELS = VALID
+            .replace("{ \"type\": \"motor\", \"name\": \"launcher\"", "{ \"type\": \"flywheel\", \"name\": \"launcher\"")
+            .replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }", "{ \"type\": \"crservo\", \"name\": \"windMill\" },\n"
+                    + "{ \"type\": \"crservo\", \"name\": \"leftWheel\" }, { \"type\": \"crservo\", \"name\": \"rightWheel\" }")
+            .replace("\"mechanisms\": [", "\"balls\": { \"intake\": null, WHEELS }, \"mechanisms\": [");
+
+    @Test
+    void intakeWheelsLoadAndSurviveASave() {
+        RobotProfile p = parse(WITH_WHEELS.replace("WHEELS", "\"intakeWheels\": { \"left\": \"leftWheel\", \"right\": \"rightWheel\" }"));
+        assertEquals("leftWheel", p.balls.intakeWheels.left);
+        assertEquals("rightWheel", p.balls.intakeWheels.right);
+        RobotProfile again = parse(ProfileLoader.toJson(p));
+        assertEquals("rightWheel", again.balls.intakeWheels.right);
+    }
+
+    @Test
+    void intakeWheelsAreOptional() {
+        assertNull(parse(WITH_WHEELS.replace(", WHEELS", "")).balls.intakeWheels);
+    }
+
+    @Test
+    void intakeWheelsMustBeTwoDifferentCrServos() {
+        ProfileException e = problemsWith(WITH_WHEELS.replace("WHEELS", "\"intakeWheels\": { \"left\": \"pusher\" }"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("balls.intakeWheels") && s.contains("both left and right")), e.getMessage());
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("balls.intakeWheels.left") && s.contains("needs to be a crservo")), e.getMessage());
+        e = problemsWith(WITH_WHEELS.replace("WHEELS", "\"intakeWheels\": { \"left\": \"leftWheel\", \"right\": \"leftWheel\" }"));
+        assertTrue(e.problems().stream().anyMatch(s -> s.contains("different CR servos")), e.getMessage());
+    }
+
     // ---- turret ------------------------------------------------------------------------------------
 
     private static final String WITH_TURRET = VALID.replace("{ \"type\": \"crservo\", \"name\": \"windMill\" }",

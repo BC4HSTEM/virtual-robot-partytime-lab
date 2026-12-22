@@ -250,6 +250,11 @@ final class ProfileParts {
             if (cfg.intake != null && mechanismsByName.get(cfg.intake) instanceof DcMotorSimple m) intake = m::getPower;
             if (cfg.gate != null && mechanismsByName.get(cfg.gate) instanceof LabServo s) gate = s;
             if (cfg.launcher != null && mechanismsByName.get(cfg.launcher) instanceof FlywheelMotor f) launcher = f;
+            if (cfg.intakeWheels != null) {
+                System.out.printf("Partytime lab: intake wheels %s (left) and %s (right) are drawn at the ends of the intake: "
+                                + "green pulling in, red pushing out. Mirror mount assumed: the right one needs setDirection(REVERSE)%n",
+                        cfg.intakeWheels.left, cfg.intakeWheels.right);
+            }
         }
         BallSim sim = new BallSim(world, field, cfg, intake, gate, launcher);
         if (cfg != null && cfg.turret != null && mechanismsByName.get(cfg.turret) instanceof TurretMotor t) {
@@ -292,9 +297,17 @@ final class ProfileParts {
                 balls.addFeederDegrees(motor.getDirection() == DcMotorSimple.Direction.REVERSE ? -turned : turned);
             }
         }
+        RobotProfile.IntakeWheels wheels = cfg == null ? null : cfg.intakeWheels;
+        HardwareDevice leftWheel = wheels == null ? null : mechanismsByName.get(wheels.left);
+        HardwareDevice rightWheel = wheels == null ? null : mechanismsByName.get(wheels.right);
         for (CRServoImpl crServo : mechanismCrServos) {
             double degrees = crServo.updatePositionDegrees(millis);
             if (crServo == feeder && balls != null) balls.addFeederDegrees(degrees);
+            if (balls != null && (crServo == leftWheel || crServo == rightWheel)) {
+                // CRServoImpl turns by power alone; the real SDK also applies setDirection, and that is what we check here
+                double turned = crServo.getDirection() == DcMotorSimple.Direction.REVERSE ? -degrees : degrees;
+                balls.addIntakeWheelDegrees(crServo == leftWheel, turned);
+            }
         }
         for (LabServo servo : mechanismServos) servo.update(millis);
         if (balls != null) {
