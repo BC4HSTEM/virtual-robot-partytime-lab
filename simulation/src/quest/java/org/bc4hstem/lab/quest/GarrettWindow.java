@@ -13,6 +13,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -93,6 +95,10 @@ public final class GarrettWindow extends Application {
 
         BorderPane root = new BorderPane(scroll, header, null, bottom, null);
         stage.setTitle(guide + ": your quest guide");
+        for (String size : new String[] {"96", "192"}) {
+            Image icon = mascot(size);
+            if (icon != null) stage.getIcons().add(icon);
+        }
         stage.setScene(new Scene(root, 860, 680));
         stage.setOnCloseRequest(e -> {
             if (chat != null) chat.close();
@@ -204,8 +210,25 @@ public final class GarrettWindow extends Application {
         return guide.split(" ")[0];
     }
 
-    /** A small carrot, drawn so the window needs no image files. */
+    /** Garrett, the team's mascot drawing; a drawn carrot if a fork took the picture out. */
     static Node carrot() {
+        Image garrett = mascot("192");
+        if (garrett == null) return drawnCarrot();
+        ImageView view = new ImageView(garrett);
+        view.setFitHeight(64);
+        view.setPreserveRatio(true);
+        view.setSmooth(true);
+        return view;
+    }
+
+    /** garrett-SIZE.png next to this class (the mascot, cut from the team logo), or null if it isn't there. */
+    static Image mascot(String size) {
+        var url = GarrettWindow.class.getResource("garrett-" + size + ".png");
+        return url == null ? null : new Image(url.toExternalForm());
+    }
+
+    /** A small carrot, drawn so the window needs no image files. */
+    static Node drawnCarrot() {
         Polygon root = new Polygon(0, 0, 26, 0, 13, 34);
         root.setFill(Color.web(CARROT));
         root.setStroke(Color.web(INK));
