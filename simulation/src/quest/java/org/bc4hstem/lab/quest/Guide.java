@@ -104,7 +104,7 @@ public final class Guide {
             out.add(OK + "On the quest branch");
         }
         if ("self".equals(f.questKind) && !"open".equals(f.questStatus)) {
-            out.add(LOOK + "A self challenge: explore freely. It joins team branches after a mentor approves it");
+            out.add(LOOK + "A side quest: explore freely. It joins team branches after a mentor approves it");
         }
         if (trapped(f)) {
             out.add(TODO + "Your branch pushes to " + f.upstream + ", which is shared. It should push to its own name");
