@@ -25,6 +25,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile simulator and run lab tests
         run: ./gradlew :Simulation:test --console=plain
+      - name: Workbench opens as its own program (Windows, as from Android Studio's Run menu)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./gradlew :Simulation:workbench "-Plab.ownWindow" "-Plab.workbench.snapshot=$PWD\workbench.png" --console=plain
+          for ($i = 0; $i -lt 120 -and -not (Test-Path workbench.png); $i++) { Start-Sleep 1 }
+          Get-Content simulation\build\lab\workbench.log -ErrorAction SilentlyContinue
+          Get-Content simulation\build\lab\workbench.launch.log -ErrorAction SilentlyContinue
+          if (-not (Test-Path workbench.png)) { Write-Error "The Workbench did not open in its own window"; exit 1 }
 
   smoke:
     name: Launch smoke test (Linux, virtual display)

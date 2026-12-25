@@ -184,8 +184,14 @@ public final class Guide {
             return "start coding. Small steps: change one thing, run ./gradlew quest, commit.";
         }
         if (f.doneWhen != null && !f.doneWhen.isBlank()) {
+            // ShopTalk moves the task to In review by itself when the pull request opens; students can't set it.
+            if (f.questBranch != null && !f.questBranch.equals(f.branch)) {
+                return "test it against Done when (below) in the simulator:  ./gradlew :Simulation:run. When it passes,"
+                        + " open a pull request from " + f.branch + " into " + f.questBranch
+                        + " (SourceTree: Repository > Create Pull Request). ShopTalk then marks your task In review.";
+            }
             return "test it against Done when (below) in the simulator:  ./gradlew :Simulation:run. When it passes,"
-                    + " set the task to Review on the quest page.";
+                    + " show a mentor, and ask them to bring it to the team from the quest page.";
         }
         return "test it in the simulator:  ./gradlew :Simulation:run";
     }

@@ -15,6 +15,10 @@ Each season repo (`bc4hstem-<YYYY>-<YYYY>-<game>`) includes this lab, so student
 
 From a terminal: `./gradlew :Simulation:run` (real controllers: `./gradlew :Simulation:run -Plab.gamepad=real`)
 
+To keep several open at once (the simulator, the Robot Workbench and Garrett), add `-Plab.ownWindow`: the app starts as
+its own program and Gradle finishes at once, with the app's output in `simulation/build/lab/<task>.log`. Android
+Studio runs one Gradle build at a time, so the season repo's Run entries pass it.
+
 **`third_party/virtual_robot` is empty, or Gradle sync fails in it?** The folder is a submodule, and a clone without
 `--recurse-submodules` leaves it empty. Gradle sync never fills it. Run this once in the repo folder, then sync again:
 
