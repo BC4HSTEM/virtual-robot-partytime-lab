@@ -177,7 +177,7 @@ tasks.named('run') {
     dependsOn 'unpackDashboards'
     systemProperty 'lab.dashboards.assets', dashboardsDir.get().dir('assets').asFile.absolutePath
     // Optional: -Plab.snapshotsDir=<folder> for VisionPortal.saveNextFrameRaw pictures (default: Pictures/Partytime lab).
-    ['lab.dashboards', 'lab.dashboards.log', 'lab.snapshotsDir'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
+    ['lab.dashboards', 'lab.dashboards.log', 'lab.snapshotsDir', 'lab.outputOpen'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
     // Gamepads: on-screen by default. -Plab.gamepad=real drives with plugged-in or Bluetooth controllers.
     systemProperty 'lab.gamepad', findProperty('lab.gamepad') ?: 'virtual'
     // Optional: -Plab.autoInit="OpMode name" picks that OpMode and presses INIT (CI smoke tests use this).
@@ -262,7 +262,7 @@ tasks.register('workbench', JavaExec) {
     def id = findProperty('lab.profile') ?: findProperty('lab.defaultProfile')
     if (id) systemProperty 'lab.workbench.profile', id
     // For docs and checks: -Plab.workbench.snapshot=/path/shot.png saves a picture of the window and closes it.
-    ['lab.workbench.snapshot', 'lab.workbench.highlight', 'lab.workbench.scroll', 'lab.workbench.tab'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
+    ['lab.workbench.snapshot', 'lab.workbench.highlight', 'lab.workbench.scroll', 'lab.workbench.tab', 'lab.outputOpen'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
 }
 ownWindowFor('run', 'The simulator')
 ownWindowFor('workbench', 'The Robot Workbench')

@@ -30,6 +30,7 @@ public class LabApplication extends VirtualRobotApplication {
     @Override
     public void start(Stage primaryStage) throws Exception {
         super.start(primaryStage);
+        addOutputPanel(primaryStage);
         Dashboards.start(getControllerHandle());
         scheduleSnapshot(primaryStage);
         try {
@@ -41,6 +42,20 @@ public class LabApplication extends VirtualRobotApplication {
         selectProfileBot(getControllerHandle());
         String autoInit = System.getProperty("lab.autoInit");
         if (autoInit != null && !autoInit.isBlank()) Platform.runLater(() -> autoInit(getControllerHandle(), autoInit.trim()));
+    }
+
+    /**
+     * The app's output in a collapsed panel under upstream's window (org.bc4hstem.lab.OutputPanel). Opening it makes the
+     * window taller, so the field keeps its size.
+     */
+    private static void addOutputPanel(Stage stage) {
+        javafx.scene.Scene scene = stage.getScene();
+        javafx.scene.Parent upstream = scene.getRoot();
+        scene.setRoot(new javafx.scene.Group());   // free upstream's layout so it can sit inside ours
+        javafx.scene.layout.BorderPane root = new javafx.scene.layout.BorderPane(upstream);
+        root.setBottom(org.bc4hstem.lab.OutputPanel.create(stage, true));
+        scene.setRoot(root);
+        stage.sizeToScene();
     }
 
     /**
