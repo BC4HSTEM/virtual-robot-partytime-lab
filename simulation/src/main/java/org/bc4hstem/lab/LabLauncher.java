@@ -14,6 +14,7 @@ public final class LabLauncher {
     private LabLauncher() {}
 
     public static void main(String[] args) {
+        OutputPanel.capture();   // first, so start-up messages show in the window's Output panel too
         Application.launch(LabApplication.class, args);
     }
 }

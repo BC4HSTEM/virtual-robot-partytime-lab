@@ -13,6 +13,7 @@ public final class WorkbenchLauncher {
     private WorkbenchLauncher() {}
 
     public static void main(String[] args) {
+        org.bc4hstem.lab.OutputPanel.capture();   // first, so start-up messages show in the Output panel too
         if (args.length > 0) WorkbenchApp.profilesDir = Path.of(args[0]);
         if (args.length > 1) WorkbenchApp.teamCodeDir = Path.of(args[1]);
         WorkbenchApp.initialId = System.getProperty("lab.workbench.profile");

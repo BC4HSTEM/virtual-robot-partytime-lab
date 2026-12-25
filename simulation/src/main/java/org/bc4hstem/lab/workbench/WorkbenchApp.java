@@ -149,6 +149,7 @@ public class WorkbenchApp extends Application {
         root.setLeft(form());
         root.setCenter(diagramPane());
         root.setRight(sidePanel());
+        root.setBottom(org.bc4hstem.lab.OutputPanel.create(stage, false));
         root.setStyle("-fx-font-size: 13px;");
 
         stage.setTitle("Robot Workbench · Partytime lab");
