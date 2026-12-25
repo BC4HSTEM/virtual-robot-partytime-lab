@@ -238,12 +238,34 @@ public final class GarrettWindow extends Application {
         t.setPrefSize(width, height);
         t.setMinSize(width, height);
         t.setMaxSize(width, height);
+        fitHeightToText(t, width);
         // Let the mouse wheel scroll the conversation, not the (already fully shown) text.
         t.addEventFilter(ScrollEvent.SCROLL, e -> {
             scroll.fireEvent(e.copyFor(scroll, scroll));
             e.consume();
         });
         return t;
+    }
+
+    /**
+     * The measured height above is only a first guess: the text area wraps a little differently from a bare Text
+     * (its own insets, and on Windows other fonts), which left the last line just out of sight. Once the text area has
+     * drawn its text, follow the real text's height instead, so every line always shows and nothing needs scrolling.
+     */
+    private static void fitHeightToText(TextArea t, double width) {
+        t.skinProperty().addListener((o, was, skin) -> Platform.runLater(() -> {
+            if (!(t.lookup(".text") instanceof Text shown)) return;
+            Runnable fit = () -> {
+                double h = Math.ceil(shown.getLayoutBounds().getHeight() + t.getInsets().getTop() + t.getInsets().getBottom()) + 4;
+                if (Math.abs(h - t.getPrefHeight()) < 1) return;
+                t.setPrefSize(width, h);
+                t.setMinSize(width, h);
+                t.setMaxSize(width, h);
+                t.setScrollTop(0);
+            };
+            shown.layoutBoundsProperty().addListener((p, a, b) -> fit.run());
+            fit.run();
+        }));
     }
 
     /** Code in a box of its own, with a copy button in the corner that shows a tick once copied. */
