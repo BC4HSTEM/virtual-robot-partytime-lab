@@ -29,7 +29,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./gradlew :Simulation:workbench -Plab.ownWindow "-Plab.workbench.snapshot=$PWD\workbench.png" --console=plain
+          ./gradlew :Simulation:workbench "-Plab.ownWindow" "-Plab.workbench.snapshot=$PWD\workbench.png" --console=plain
           for ($i = 0; $i -lt 120 -and -not (Test-Path workbench.png); $i++) { Start-Sleep 1 }
           Get-Content simulation\build\lab\workbench.log -ErrorAction SilentlyContinue
           Get-Content simulation\build\lab\workbench.launch.log -ErrorAction SilentlyContinue
