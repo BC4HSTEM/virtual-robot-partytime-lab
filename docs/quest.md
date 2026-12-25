@@ -53,7 +53,7 @@ Garrett gives the first of these that applies:
 6. Another unfinished task changes the same file: talk to that task's coder first.
 7. Commits not pushed: push them.
 8. Nothing yet: start coding, in small steps.
-9. Otherwise: test against **Done when** in the simulator, then set the task to Review.
+9. Otherwise: test against **Done when** in the simulator, then open a pull request from the task branch into the quest branch; ShopTalk marks the task In review by itself. (On a side quest: show a mentor.)
 
 PARTY tips are never a next step: a commit without a PARTY letter is kept; it just won't appear in the notebook.
 
