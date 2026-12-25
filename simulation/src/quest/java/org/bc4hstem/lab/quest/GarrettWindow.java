@@ -12,19 +12,23 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Polygon;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
 /**
@@ -99,7 +103,10 @@ public final class GarrettWindow extends Application {
             Image icon = mascot(size);
             if (icon != null) stage.getIcons().add(icon);
         }
-        stage.setScene(new Scene(root, 860, 680));
+        Scene scene = new Scene(root, 860, 680);
+        var css = GarrettWindow.class.getResource("garrett.css");
+        if (css != null) scene.getStylesheets().add(css.toExternalForm());
+        stage.setScene(scene);
         stage.setOnCloseRequest(e -> {
             if (chat != null) chat.close();
         });
@@ -189,19 +196,43 @@ public final class GarrettWindow extends Application {
         addBubble(text, true, false);
     }
 
-    /** A chat bubble: Garrett's on the left in carrot, the student's on the right in leaf. */
+    /**
+     * A chat bubble: Garrett's on the left in carrot, the student's on the right in leaf. The text is a read-only text
+     * area dressed as a label (garrett.css), so students can select it and copy it (drag, Ctrl/Cmd+C, or right-click),
+     * e.g. a git command or an error line to paste into Android Studio.
+     */
     private void addBubble(String text, boolean fromGarrett, boolean monospace) {
-        Label l = new Label(text);
-        l.setWrapText(true);
-        l.setMaxWidth(monospace ? 780 : 560);
-        l.setPadding(new Insets(10, 12, 10, 12));
-        l.setTextFill(Color.web(INK));
-        if (monospace) l.setFont(Font.font(Env.WINDOWS ? "Consolas" : "Menlo", 12.5));
-        else l.setFont(Font.font("System", 14));
+        Font font = monospace ? Font.font(Env.WINDOWS ? "Consolas" : "Menlo", 12.5) : Font.font("System", 14);
+        double maxText = (monospace ? 780 : 560) - 24;
+
+        // Size the box to its text, as a label would: as wide as the longest line (up to the max), tall enough to wrap.
+        Text measure = new Text(text);
+        measure.setFont(font);
+        double width = Math.min(Math.ceil(measure.getLayoutBounds().getWidth()) + 8, maxText);
+        measure.setWrappingWidth(width - 4);
+        double height = Math.ceil(measure.getLayoutBounds().getHeight()) + 6;
+
+        TextArea t = new TextArea(text);
+        t.setEditable(false);
+        t.setWrapText(true);
+        t.setFont(font);
+        t.getStyleClass().add("garrett-bubble");
+        t.setPrefSize(width, height);
+        t.setMinSize(width, height);
+        t.setMaxSize(width, height);
+        // Let the mouse wheel scroll the conversation, not the (already fully shown) bubble.
+        t.addEventFilter(ScrollEvent.SCROLL, e -> {
+            scroll.fireEvent(e.copyFor(scroll, scroll));
+            e.consume();
+        });
+
+        StackPane bubble = new StackPane(t);
+        bubble.setPadding(new Insets(10, 12, 10, 12));
+        bubble.setMaxWidth(Region.USE_PREF_SIZE);
         String color = fromGarrett ? CARROT : LEAF;
-        l.setStyle("-fx-background-color: " + color + "22; -fx-background-radius: 12; -fx-border-color: " + color
+        bubble.setStyle("-fx-background-color: " + color + "22; -fx-background-radius: 12; -fx-border-color: " + color
                 + "; -fx-border-radius: 12; -fx-border-width: 1;");
-        HBox row = new HBox(l);
+        HBox row = new HBox(bubble);
         row.setAlignment(fromGarrett ? Pos.CENTER_LEFT : Pos.CENTER_RIGHT);
         messages.getChildren().add(row);
     }

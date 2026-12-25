@@ -1,0 +1,22 @@
+/* Garrett window: chat bubbles are read-only text areas dressed as labels, so their text can be selected and copied. */
+.garrett-bubble {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-text-fill: #373435;
+    -fx-highlight-fill: #4DB58388;
+    -fx-highlight-text-fill: #373435;
+    -fx-cursor: text;
+}
+.garrett-bubble .scroll-pane {
+    -fx-hbar-policy: never;
+    -fx-vbar-policy: never;
+    -fx-background-color: transparent;
+}
+.garrett-bubble .scroll-pane .viewport,
+.garrett-bubble .content {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
