@@ -125,7 +125,7 @@ public final class Guide {
             out.add(OK + "Everything is committed");
         }
         if (f.behind != null) {
-            out.add(f.behind == 0 ? OK + "Up to date with " + f.base : TODO + plural(f.behind, "new commit") + " on " + f.base + " to merge in");
+            out.add(f.behind == 0 ? OK + "Up to date with " + from(f) : TODO + plural(f.behind, "new commit") + " on " + from(f) + " to merge in");
         }
         if (f.robotCompile != Facts.Compile.NONE) out.add(compileLine("Robot code builds", f.robotCompile));
         if (f.simCompile != Facts.Compile.NONE) out.add(compileLine("Simulator builds", f.simCompile));
@@ -170,8 +170,12 @@ public final class Guide {
             return "commit your " + plural(f.uncommitted.size(), "changed file") + " with a message like  R(part): what you did";
         }
         if (f.behind != null && f.behind > 0) {
-            return "merge " + f.base + " into your branch:  git merge origin/" + f.base
-                    + "   (SourceTree: Merge, pick origin/" + f.base + "). Others' work lands now, while it's small.";
+            String from = from(f);
+            String why = from.equals(f.questBranch)
+                    ? "Teammates' finished tasks and " + f.base + "'s new work land now, while they're small."
+                    : "Others' work lands now, while it's small.";
+            return "merge " + from + " into your branch:  git merge origin/" + from
+                    + "   (SourceTree: Merge, pick origin/" + from + "). " + why;
         }
         if (!f.overlaps.isEmpty()) {
             return "talk to whoever has " + String.join(", ", quoted(f.overlaps.get(0).otherTasks()))
@@ -197,6 +201,11 @@ public final class Guide {
     }
 
     // ---- helpers -----------------------------------------------------------------------------------
+
+    /** The branch new work is merged in from (see Facts.catchUpFrom); the base when the check didn't say. */
+    static String from(Facts f) {
+        return f.catchUpFrom != null ? f.catchUpFrom : f.base;
+    }
 
     /** A task branch that tracks the shared quest branch or the base pushes onto someone else's work. */
     static boolean trapped(Facts f) {
