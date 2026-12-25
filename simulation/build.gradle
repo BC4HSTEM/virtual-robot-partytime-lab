@@ -188,6 +188,57 @@ tasks.named('run') {
     ['lab.snapshot', 'lab.snapshotAfter'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
 }
 
+
+// ---- Own window ------------------------------------------------------------------------------------
+// Android Studio runs one Gradle build at a time per project. The simulator and the Workbench keep their Gradle task
+// running while their window is open, so from Android Studio's Run menu they blocked each other (and Garrett) until
+// closed. With -Plab.ownWindow (the shared Run entries pass it), the task starts the app as its own program and
+// finishes at once; the app's output goes to build/lab/<name>.log. From a terminal, without it, nothing changes.
+
+/** Java @argfile syntax: each argument quoted, with backslashes and quotes escaped. */
+def argFileLine(String a) { '"' + a.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+/**
+ * Starts java with these arguments as a program of its own, not a child that holds the Gradle build open. The arguments
+ * go in an @argfile (a Windows command line is too short for the classpath). On Windows the launch goes through
+ * PowerShell's Start-Process, which starts it without inheriting Gradle's open handles; otherwise Android Studio can
+ * keep waiting for the build until the app closes.
+ */
+def launchOwnWindow(String name, String javaExe, List<String> javaArgs, File workDir) {
+    def dir = layout.buildDirectory.dir('lab').get().asFile
+    dir.mkdirs()
+    def argFile = new File(dir, "${name}.args")
+    argFile.text = javaArgs.collect { argFileLine(it.toString()) }.join(System.lineSeparator()) + System.lineSeparator()
+    def log = new File(dir, "${name}.log")
+    if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
+        def cmd = new File(dir, "${name}.cmd")
+        cmd.text = "@echo off\r\ncd /d \"${workDir}\"\r\n\"${javaExe}\" @\"${argFile}\" > \"${log}\" 2>&1\r\n"
+        def quoted = cmd.absolutePath.replace("'", "''")
+        def p = new ProcessBuilder('powershell', '-NoProfile', '-NonInteractive', '-Command',
+                "Start-Process -FilePath '${quoted}' -WindowStyle Hidden")
+                .redirectErrorStream(true).redirectOutput(new File(dir, "${name}.launch.log")).start()
+        if (p.waitFor() != 0) throw new GradleException("Could not start ${name}: see ${new File(dir, "${name}.launch.log")}")
+    } else {
+        new ProcessBuilder([javaExe, "@${argFile.absolutePath}".toString()]).directory(workDir)
+                .redirectInput(ProcessBuilder.Redirect.from(new File('/dev/null')))
+                .redirectErrorStream(true).redirectOutput(log).start()
+    }
+    return log
+}
+
+/** With -Plab.ownWindow, a JavaExec task starts its app as its own program (same java, classpath and settings) instead. */
+def ownWindowFor(String taskName, String label) {
+    tasks.named(taskName, JavaExec) { t ->
+        t.doFirst {
+            if (project.findProperty('lab.ownWindow') == null) return
+            def args = t.allJvmArgs + ['-cp', t.classpath.asPath, t.mainClass.get()] + t.args
+            def log = launchOwnWindow(taskName, t.javaLauncher.get().executablePath.asFile.absolutePath, args, t.workingDir)
+            println "${label} is opening in its own window, so other Run entries stay free. If it doesn't open, see ${log}"
+            throw new StopExecutionException()
+        }
+    }
+}
+
 // ---- Robot profiles ----------------------------------------------------------------------------
 // A season repo keeps one profile per robot in robot-profiles/<id>.json (folder: lab.profilesDir).
 def profilesDir = rootProject.file(findProperty('lab.profilesDir') ?: 'robot-profiles')
@@ -213,6 +264,8 @@ tasks.register('workbench', JavaExec) {
     // For docs and checks: -Plab.workbench.snapshot=/path/shot.png saves a picture of the window and closes it.
     ['lab.workbench.snapshot', 'lab.workbench.highlight', 'lab.workbench.scroll', 'lab.workbench.tab'].each { k -> if (findProperty(k)) systemProperty k, findProperty(k) }
 }
+ownWindowFor('run', 'The simulator')
+ownWindowFor('workbench', 'The Robot Workbench')
 
 // Driver Hub configurations made from the profiles' hub ports: TeamCode/src/main/res/xml next to the TeamCode java
 // folder (they ship in the robot app). -Plab.hardwareConfigDir=path overrides; the bare lab has none.
@@ -414,15 +467,13 @@ tasks.register('garrett') {
     def cp = sourceSets.quest.runtimeClasspath
     def java = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     def repo = rootProject.projectDir
-    def log = layout.buildDirectory.file('quest/garrett.log')
     doLast {
-        def f = log.get().asFile
-        f.parentFile.mkdirs()
         def cmd = [java.get().executablePath.asFile.absolutePath, '--enable-native-access=ALL-UNNAMED',
                    "-Dquest.gradleJavaHome=${System.getProperty('java.home')}", '-cp', cp.asPath,
                    'org.bc4hstem.lab.quest.GarrettLauncher', repo.absolutePath, questGuide, garrettModel, garrettPrompt].collect { it.toString() }
-        new ProcessBuilder(cmd).directory(repo).redirectErrorStream(true).redirectOutput(f).start()
-        println "${questGuide} is opening in his own window."
+        // Its own program (see Own window above), so Android Studio's Run menu is free again at once, Windows included.
+        def log = launchOwnWindow('garrett', cmd[0], cmd.drop(1), repo)
+        println "${questGuide} is opening in his own window. If he doesn't, see ${log}"
     }
 }
 

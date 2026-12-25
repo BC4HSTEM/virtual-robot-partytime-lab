@@ -143,7 +143,7 @@ file, commit, push or reach the internet, and nothing is saved when the window c
 The window opens in its own process, so Gradle finishes and the window's checks can use Gradle while it's open. It
 works when TeamCode doesn't compile, because it's built from the quest source set. If Claude Code isn't installed or
 signed in, the window says so and **Check my quest** still works. What went wrong at start-up is in
-`simulation/build/quest/garrett.log` in the lab.
+`simulation/build/lab/garrett.log` in the lab.
 
 ## Facts for the coach
 
