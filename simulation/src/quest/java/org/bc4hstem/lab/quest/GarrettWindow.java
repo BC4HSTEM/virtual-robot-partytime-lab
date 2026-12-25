@@ -197,36 +197,19 @@ public final class GarrettWindow extends Application {
     }
 
     /**
-     * A chat bubble: Garrett's on the left in carrot, the student's on the right in leaf. The text is a read-only text
-     * area dressed as a label (garrett.css), so students can select it and copy it (drag, Ctrl/Cmd+C, or right-click),
-     * e.g. a git command or an error line to paste into Android Studio.
+     * A chat bubble: Garrett's on the left in carrot, the student's on the right in leaf. Text is a read-only text area
+     * dressed as a label (garrett.css), so it can be selected and copied. In Garrett's messages each piece of code (a
+     * fenced block, or a command to type) also gets its own box with a copy button (see ChatText).
      */
     private void addBubble(String text, boolean fromGarrett, boolean monospace) {
-        Font font = monospace ? Font.font(Env.WINDOWS ? "Consolas" : "Menlo", 12.5) : Font.font("System", 14);
-        double maxText = (monospace ? 780 : 560) - 24;
+        Font font = monospace ? Font.font(MONO, 12.5) : Font.font("System", 14);
+        double max = (monospace ? 780 : 560) - 24;
+        VBox content = new VBox(8);
+        for (ChatText.Part part : fromGarrett ? ChatText.parts(text) : java.util.List.of(new ChatText.Part(text, false))) {
+            content.getChildren().add(part.code() ? codeBox(part.text(), max) : textBox(part.text(), font, max, "garrett-bubble"));
+        }
 
-        // Size the box to its text, as a label would: as wide as the longest line (up to the max), tall enough to wrap.
-        Text measure = new Text(text);
-        measure.setFont(font);
-        double width = Math.min(Math.ceil(measure.getLayoutBounds().getWidth()) + 8, maxText);
-        measure.setWrappingWidth(width - 4);
-        double height = Math.ceil(measure.getLayoutBounds().getHeight()) + 6;
-
-        TextArea t = new TextArea(text);
-        t.setEditable(false);
-        t.setWrapText(true);
-        t.setFont(font);
-        t.getStyleClass().add("garrett-bubble");
-        t.setPrefSize(width, height);
-        t.setMinSize(width, height);
-        t.setMaxSize(width, height);
-        // Let the mouse wheel scroll the conversation, not the (already fully shown) bubble.
-        t.addEventFilter(ScrollEvent.SCROLL, e -> {
-            scroll.fireEvent(e.copyFor(scroll, scroll));
-            e.consume();
-        });
-
-        StackPane bubble = new StackPane(t);
+        StackPane bubble = new StackPane(content);
         bubble.setPadding(new Insets(10, 12, 10, 12));
         bubble.setMaxWidth(Region.USE_PREF_SIZE);
         String color = fromGarrett ? CARROT : LEAF;
@@ -235,6 +218,75 @@ public final class GarrettWindow extends Application {
         HBox row = new HBox(bubble);
         row.setAlignment(fromGarrett ? Pos.CENTER_LEFT : Pos.CENTER_RIGHT);
         messages.getChildren().add(row);
+    }
+
+    private static final String MONO = Env.WINDOWS ? "Consolas" : "Menlo";
+
+    /** Selectable text sized to fit, as a label would be: as wide as its longest line (up to max), tall enough to wrap. */
+    private TextArea textBox(String text, Font font, double max, String styleClass) {
+        Text measure = new Text(text);
+        measure.setFont(font);
+        double width = Math.min(Math.ceil(measure.getLayoutBounds().getWidth()) + 8, max);
+        measure.setWrappingWidth(width - 4);
+        double height = Math.ceil(measure.getLayoutBounds().getHeight()) + 6;
+
+        TextArea t = new TextArea(text);
+        t.setEditable(false);
+        t.setWrapText(true);
+        t.setFont(font);
+        t.getStyleClass().add(styleClass);
+        t.setPrefSize(width, height);
+        t.setMinSize(width, height);
+        t.setMaxSize(width, height);
+        // Let the mouse wheel scroll the conversation, not the (already fully shown) text.
+        t.addEventFilter(ScrollEvent.SCROLL, e -> {
+            scroll.fireEvent(e.copyFor(scroll, scroll));
+            e.consume();
+        });
+        return t;
+    }
+
+    /** Code in a box of its own, with a copy button in the corner that shows a tick once copied. */
+    private Node codeBox(String code, double max) {
+        TextArea t = textBox(code, Font.font(MONO, 12.5), max - 40, "garrett-code");
+        Button copy = new Button();
+        copy.getStyleClass().add("garrett-copy");
+        copy.setGraphic(icon(COPY_ICON));
+        copy.setTooltip(new javafx.scene.control.Tooltip("Copy"));
+        copy.setAccessibleText("Copy");
+        copy.setFocusTraversable(false);
+        copy.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent c = new javafx.scene.input.ClipboardContent();
+            c.putString(code);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(c);
+            copy.setGraphic(icon(TICK_ICON));
+            copy.setText("Copied");
+            javafx.animation.PauseTransition back = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.5));
+            back.setOnFinished(x -> {
+                copy.setGraphic(icon(COPY_ICON));
+                copy.setText("");
+            });
+            back.play();
+        });
+        HBox box = new HBox(6, t, copy);
+        box.setAlignment(Pos.TOP_LEFT);
+        box.setPadding(new Insets(6, 6, 6, 10));
+        box.setMaxWidth(Region.USE_PREF_SIZE);
+        box.getStyleClass().add("garrett-code-box");
+        return box;
+    }
+
+    /** Two overlapping pages, and a tick: drawn, so they look the same on every computer. */
+    private static final String COPY_ICON = "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z";
+    private static final String TICK_ICON = "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
+
+    private static Node icon(String path) {
+        javafx.scene.shape.SVGPath p = new javafx.scene.shape.SVGPath();
+        p.setContent(path);
+        p.setFill(Color.web(INK));
+        p.setScaleX(0.7);
+        p.setScaleY(0.7);
+        return new Group(p);
     }
 
     private String firstName() {
