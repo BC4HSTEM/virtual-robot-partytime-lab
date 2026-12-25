@@ -20,3 +20,43 @@
     -fx-background-color: transparent;
     -fx-padding: 0;
 }
+
+/* Code in Garrett's messages: its own box, monospace, with a copy button. */
+.garrett-code-box {
+    -fx-background-color: #3734350f;
+    -fx-background-radius: 8;
+    -fx-border-color: #37343533;
+    -fx-border-radius: 8;
+}
+.garrett-code {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-text-fill: #373435;
+    -fx-highlight-fill: #4DB58388;
+    -fx-highlight-text-fill: #373435;
+    -fx-cursor: text;
+}
+.garrett-code .scroll-pane {
+    -fx-hbar-policy: never;
+    -fx-vbar-policy: never;
+    -fx-background-color: transparent;
+}
+.garrett-code .scroll-pane .viewport,
+.garrett-code .content {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.garrett-copy {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 2 4 2 4;
+    -fx-cursor: hand;
+    -fx-text-fill: #373435;
+    -fx-font-size: 11px;
+}
+.garrett-copy:hover {
+    -fx-background-color: #37343522;
+}
