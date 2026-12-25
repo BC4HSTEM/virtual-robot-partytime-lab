@@ -65,7 +65,14 @@ public final class QuestCheck {
         if (f.base == null && f.branch.matches(".+/(task|quest|self)/[^/]+")) f.base = f.branch.replaceFirst("/(task|quest|self)/[^/]+$", "/main");
         if (f.base == null) return;
         git.run(30, "fetch", "-q", "origin", f.base);
-        String remoteBase = "origin/" + f.base;
+        // A task catches up from its quest branch: teammates' finished tasks land there, and GitHub keeps it up to date
+        // with the base (the season repo's Quest branches workflow). Anything else catches up from the base.
+        f.catchUpFrom = f.base;
+        if ("task".equals(f.match) && f.questBranch != null && !f.questBranch.equals(f.branch)) {
+            git.run(30, "fetch", "-q", "origin", f.questBranch);
+            if (git.line("rev-parse", "-q", "--verify", "origin/" + f.questBranch) != null) f.catchUpFrom = f.questBranch;
+        }
+        String remoteBase = "origin/" + f.catchUpFrom;
         if (git.line("rev-parse", "-q", "--verify", remoteBase) == null) return;
         f.behind = count(git.line("rev-list", "--count", "HEAD.." + remoteBase));
         f.ahead = count(git.line("rev-list", "--count", remoteBase + "..HEAD"));

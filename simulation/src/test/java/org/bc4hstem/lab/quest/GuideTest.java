@@ -77,6 +77,17 @@ class GuideTest {
     }
 
     @Test
+    void aTaskCatchesUpFromItsQuestBranch() {
+        Facts f = onTask();
+        f.behind = 2;
+        f.catchUpFrom = f.questBranch;
+        String next = Guide.next(f);
+        assertTrue(next.startsWith("merge " + f.questBranch + " into your branch:  git merge origin/" + f.questBranch), next);
+        assertTrue(next.contains("Teammates' finished tasks and bots/green/main's new work"), next);
+        assertTrue(Guide.tell(f).contains("2 new commits on " + f.questBranch + " to merge in"), Guide.tell(f));
+    }
+
+    @Test
     void aTaskBranchThatPushesOntoTheSharedQuestBranchComesFirst() {
         Facts f = onTask();
         f.upstream = "origin/bots/green/quest/turret-aims";

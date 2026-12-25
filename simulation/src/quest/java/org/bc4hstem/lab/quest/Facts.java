@@ -19,7 +19,8 @@ public final class Facts {
     public String branch;                  // null when HEAD is detached
     public String upstream;                // e.g. origin/bots/green/task/x, or null
     public List<String> uncommitted = new ArrayList<>();
-    public Integer behind;                 // commits on the base the branch doesn't have yet (null: unknown)
+    public Integer behind;                 // commits on catchUpFrom the branch doesn't have yet (null: unknown)
+    public String catchUpFrom;             // where new work comes from: the quest branch for a task, else the base
     public Integer ahead;                  // commits on the branch that the base doesn't have
     public Integer unpushed;               // commits not on the upstream yet (null: no upstream)
     public List<String> changed = new ArrayList<>();   // files changed since the base, committed or not

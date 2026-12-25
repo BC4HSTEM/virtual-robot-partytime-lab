@@ -49,7 +49,8 @@ Garrett gives the first of these that applies:
 2. The branch pushes to a shared branch (the quest branch or main): point it at its own name.
 3. The robot code or the simulator doesn't build: fix the first compiler error.
 4. Uncommitted changes: commit them.
-5. New commits on the robot's main branch: merge them in.
+5. New work to merge in. A task merges from its quest branch, which has teammates' finished tasks and, kept up to
+   date by the season repo's Quest branches workflow, the robot's main. Other branches merge from the robot's main.
 6. Another unfinished task changes the same file: talk to that task's coder first.
 7. Commits not pushed: push them.
 8. Nothing yet: start coding, in small steps.
