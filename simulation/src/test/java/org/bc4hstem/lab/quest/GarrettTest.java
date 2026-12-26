@@ -112,4 +112,18 @@ class GarrettTest {
         Env.fill(own);
         assertEquals("/mine", own.get("JAVA_HOME"), "a JAVA_HOME someone set is kept");
     }
+
+    @Test
+    void sayWhyClaudeCodeStopped() {
+        // Windows without Claude Code: cmd /c claude starts, then cmd says it can't find it.
+        String missing = ChatSession.whyClosed("'claude' is not recognized as an internal or external command,\noperable program or batch file.", 1);
+        assertTrue(missing.contains("isn't installed"), missing);
+        assertTrue(ChatSession.whyClosed("", 9009).contains("isn't installed"));
+        assertTrue(ChatSession.whyClosed("Invalid API key · Please run /login", 1).contains("/login"));
+        String old = ChatSession.whyClosed("error: unknown option '--no-session-persistence'", 1);
+        assertTrue(old.contains("claude update") && old.contains("--no-session-persistence"), old);
+        String other = ChatSession.whyClosed("something\nbroke badly", 1);
+        assertTrue(other.contains("broke badly") && !other.contains("something"), other);
+        assertTrue(ChatSession.whyClosed("", null).endsWith("see what's wrong."));
+    }
 }
