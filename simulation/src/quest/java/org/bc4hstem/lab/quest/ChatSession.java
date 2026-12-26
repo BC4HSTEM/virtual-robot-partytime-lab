@@ -12,8 +12,11 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * One conversation with Garrett in the Garrett window: a single Claude Code process ({@code claude -p} with
@@ -46,6 +49,8 @@ public final class ChatSession implements AutoCloseable {
     private Writer in;
     private volatile Listener listener;
     private volatile boolean closing;
+    /** The last lines Claude Code wrote to stderr: why it stopped, when it stops early. */
+    private final Deque<String> errLines = new ArrayDeque<>();
 
     public ChatSession(Path repo, Path rulesFile, String model) {
         this.repo = repo;
@@ -87,6 +92,10 @@ public final class ChatSession implements AutoCloseable {
         Thread reader = new Thread(this::read, "garrett-chat");
         reader.setDaemon(true);
         reader.start();
+        // Read stderr too: it says why Claude Code stopped (not installed, not signed in, ...), and an unread pipe can fill up.
+        Thread errors = new Thread(this::readErrors, "garrett-chat-errors");
+        errors.setDaemon(true);
+        errors.start();
     }
 
     public boolean started() {
@@ -96,6 +105,10 @@ public final class ChatSession implements AutoCloseable {
     /** Sends what the student typed. The answer comes back through the listener. */
     public synchronized void send(String message, Listener l) throws IOException {
         this.listener = l;
+        if (!process.isAlive()) {
+            l.done(whyClosed(errorTail(), process.exitValue()));
+            return;
+        }
         JsonObject msg = new JsonObject();
         msg.addProperty("role", "user");
         msg.addProperty("content", message);
@@ -125,8 +138,71 @@ public final class ChatSession implements AutoCloseable {
         } catch (IOException ignored) {
             // the window closed
         }
+        if (closing) return;
+        Integer exit = null;
+        try {
+            if (process.waitFor(3, TimeUnit.SECONDS)) exit = process.exitValue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        String why = whyClosed(errorTail(), exit);
+        System.err.println("Garrett's Claude Code stopped (exit " + exit + "):\n" + errorTail());
         Listener l = listener;
-        if (l != null && !closing) l.done("Garrett's connection closed. Close this window and open Garrett again.");
+        if (l != null) l.done(why);
+    }
+
+    private void readErrors() {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (line.isBlank()) continue;
+                synchronized (errLines) {
+                    errLines.addLast(line.strip());
+                    while (errLines.size() > 20) errLines.removeFirst();
+                }
+            }
+        } catch (IOException ignored) {
+            // the window closed
+        }
+    }
+
+    private String errorTail() {
+        try {
+            Thread.sleep(200); // let the last stderr lines arrive
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        synchronized (errLines) {
+            return String.join("\n", errLines);
+        }
+    }
+
+    /**
+     * Why Claude Code stopped before answering, in words a mentor can act on. The usual reasons on a new computer: it
+     * isn't installed (on Windows, cmd says "is not recognized"), or nobody has signed in yet. Package-private for tests.
+     */
+    static String whyClosed(String stderr, Integer exit) {
+        String e = stderr == null ? "" : stderr.strip();
+        String low = e.toLowerCase();
+        if (low.contains("is not recognized") || low.contains("command not found") || low.contains("no such file") || (exit != null && exit == 9009)) {
+            return "Garrett can't start: Claude Code isn't installed on this computer, or Windows can't find it. A mentor installs it "
+                    + "(see docs/quest.md, \"Set up\"), opens a new terminal, runs claude once and types /login. Then open Garrett again.";
+        }
+        if (low.contains("login") || low.contains("log in") || low.contains("logged in") || low.contains("auth") || low.contains("api key")) {
+            return "Garrett can't reach Claude: this computer isn't signed in. A mentor opens a terminal, runs claude, then types /login. "
+                    + "Then open Garrett again.";
+        }
+        if (low.contains("unknown option") || low.contains("unknown argument") || low.contains("error: option")) {
+            return "Garrett can't start: this computer's Claude Code is too old. A mentor runs claude update, then opens Garrett again."
+                    + " (" + lastLine(e) + ")";
+        }
+        return "Garrett's connection closed. Close this window and open Garrett again. If it keeps happening, a mentor runs claude "
+                + "in a terminal to see what's wrong" + (e.isEmpty() ? "." : ". Claude Code said: " + lastLine(e));
+    }
+
+    private static String lastLine(String text) {
+        String[] lines = text.strip().split("\\R");
+        return lines[lines.length - 1];
     }
 
     /** Turns one stream-json line into what the window shows. Package-private for tests. */

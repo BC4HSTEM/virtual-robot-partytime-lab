@@ -114,7 +114,17 @@ is the hero and Garrett is the guide. He never writes their code, never judges, 
 12 lines or fewer, and ends with one `Next:` line.
 
 **Set up** each dev computer once: install Claude Code and sign in with the team account. Without it, `coach` still
-runs the check and says the coach isn't set up. Settings in the season repo's `gradle.properties`:
+runs the check and says the coach isn't set up. `./gradlew questLink` links the computer to ShopTalk; it doesn't set up
+Claude Code. On Windows, in PowerShell:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex    # install Claude Code
+claude                                     # in a NEW terminal; then type /login and sign in with the team account
+```
+
+On macOS or Linux: `curl -fsSL https://claude.ai/install.sh | bash`, then `claude` and `/login`. If Garrett's chat
+says it can't start, it now says why (not installed, not signed in, or too old: `claude update`), and the full message
+from Claude Code is in `simulation/build/lab/garrett.log`. Settings in the season repo's `gradle.properties`:
 
 ```properties
 # quest.guide=Garrett the Carrot     the guide's name, in the check and the coach
