@@ -18,5 +18,8 @@ public final class WorkbenchLauncher {
         if (args.length > 1) WorkbenchApp.teamCodeDir = Path.of(args[1]);
         WorkbenchApp.initialId = System.getProperty("lab.workbench.profile");
         Application.launch(WorkbenchApp.class, args);
+        // Closing the window ends JavaFX, but background threads (FTC Dashboard, Panels, timers) would keep this program
+        // running, holding the dashboard ports, so the next one couldn't start (Windows users had to end it in Task Manager).
+        System.exit(0);
     }
 }

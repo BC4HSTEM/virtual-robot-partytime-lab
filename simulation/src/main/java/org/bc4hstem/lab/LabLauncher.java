@@ -16,5 +16,8 @@ public final class LabLauncher {
     public static void main(String[] args) {
         OutputPanel.capture();   // first, so start-up messages show in the window's Output panel too
         Application.launch(LabApplication.class, args);
+        // Closing the window ends JavaFX, but background threads (FTC Dashboard, Panels, timers) would keep this program
+        // running, holding the dashboard ports, so the next one couldn't start (Windows users had to end it in Task Manager).
+        System.exit(0);
     }
 }
