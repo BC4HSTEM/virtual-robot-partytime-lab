@@ -34,6 +34,20 @@ jobs:
           Get-Content simulation\build\lab\workbench.log -ErrorAction SilentlyContinue
           Get-Content simulation\build\lab\workbench.launch.log -ErrorAction SilentlyContinue
           if (-not (Test-Path workbench.png)) { Write-Error "The Workbench did not open in its own window"; exit 1 }
+      - name: Simulator in its own window ends when its window closes (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./gradlew :Simulation:run "-Plab.ownWindow" "-Plab.snapshot=$PWD\sim.png" "-Plab.snapshotAfter=20" --console=plain
+          for ($i = 0; $i -lt 150 -and -not (Test-Path sim.png); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path sim.png)) { Get-Content simulation\build\lab\run.log -ErrorAction SilentlyContinue; Write-Error "The simulator did not open"; exit 1 }
+          $left = $null
+          for ($i = 0; $i -lt 30; $i++) {
+            $left = Get-CimInstance Win32_Process -Filter "Name like 'java%'" | Where-Object { $_.CommandLine -like '*run.args*' }
+            if (-not $left) { break }
+            Start-Sleep 1
+          }
+          if ($left) { Get-Content simulation\build\lab\run.log -ErrorAction SilentlyContinue; Write-Error "The simulator kept running after its window closed"; exit 1 }
 
   smoke:
     name: Launch smoke test (Linux, virtual display)
@@ -64,6 +78,11 @@ jobs:
           grep -q "FTC Dashboard  http" sim.log && [ $dash -eq 0 ] || { echo "::error::FTC Dashboard did not start"; exit 1; }
           grep -q "Panels         http" sim.log && [ $panels -eq 0 ] || { echo "::error::Panels did not start"; exit 1; }
           if grep -q -E "^Exception|Caused by" sim.log; then echo "::error::Exception during startup"; exit 1; fi
+      - name: Simulator ends when its window closes
+        run: |
+          xvfb-run -a timeout 120 ./gradlew :Simulation:run -Plab.snapshot=$PWD/sim.png -Plab.snapshotAfter=20 --console=plain; code=$?
+          test -s sim.png || { echo "::error::Simulator did not take its picture"; exit 1; }
+          [ $code -ne 124 ] || { echo "::error::The simulator kept running after its window closed"; exit 1; }
       - name: Robot Workbench opens and draws
         run: |
           xvfb-run -a timeout 120 ./gradlew :Simulation:workbench -Plab.workbench.snapshot=$PWD/workbench.png --console=plain
@@ -74,4 +93,5 @@ jobs:
           name: sim-log
           path: |
             sim.log
+            sim.png
             workbench.png

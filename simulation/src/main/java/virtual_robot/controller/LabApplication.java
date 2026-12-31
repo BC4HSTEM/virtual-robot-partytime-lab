@@ -91,7 +91,7 @@ public class LabApplication extends VirtualRobotApplication {
 
     /**
      * {@code -Plab.snapshot=/path/shot.png -Plab.snapshotAfter=8}: save a picture of the window after 8 seconds
-     * and close the simulator. For docs and checks.
+     * and close the window, as a student would. For docs and checks (CI checks the program then ends).
      */
     private static void scheduleSnapshot(Stage stage) {
         String file = System.getProperty("lab.snapshot");
@@ -109,8 +109,9 @@ public class LabApplication extends VirtualRobotApplication {
             } catch (java.io.IOException ex) {
                 System.out.println("Partytime lab: snapshot failed: " + ex);
             }
-            Platform.exit();
-            System.exit(0);
+            // Close the window the way a student does (close button), so this also checks the program then ends.
+            stage.fireEvent(new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST));
+            stage.close();
         });
         wait.play();
     }
